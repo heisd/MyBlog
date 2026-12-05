@@ -79,7 +79,7 @@ onBeforeUnmount(() => stop());
             <tbody>
               <tr><td>浏览项目归档</td><td class="yes">✓</td><td class="yes col-vip">✓</td></tr>
               <tr><td>查看项目正文 / 演示视频</td><td class="yes">✓</td><td class="yes col-vip">✓</td></tr>
-              <tr><td>站内只读浏览私有仓库源码</td><td class="no">—</td><td class="yes col-vip">✓</td></tr>
+              <tr><td>登录后只读浏览私有仓库源码</td><td class="yes">✓</td><td class="yes col-vip">✓</td></tr>
               <tr><td>悬浮 AI 助手</td><td class="no">—</td><td class="yes col-vip">✓</td></tr>
               <tr><td>优先解答 / 后续新功能</td><td class="no">—</td><td class="yes col-vip">✓</td></tr>
             </tbody>

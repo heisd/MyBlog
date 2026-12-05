@@ -7,6 +7,7 @@ const dns = require("dns");
 const multer = require("multer");
 const { createClient } = require("@supabase/supabase-js");
 const { registerRepoPreviewRoutes } = require("./lib/repo-preview");
+const { classifyRepoVisibility, repoReadDecision, shapeRepoFields } = require("./lib/repo-access");
 
 // Render 容器没有 IPv6 出网能力，而 smtp.qq.com 等主机会解析到 IPv6 地址，
 // 导致连接报 ENETUNREACH。强制 DNS 优先返回 IPv4，避免走 IPv6。
@@ -110,7 +111,8 @@ const LLM_BASE_URL = (process.env.LLM_BASE_URL || "https://api.deepseek.com/v1")
 const LLM_MODEL = String(process.env.LLM_MODEL || "deepseek-flash").trim() || "deepseek-flash";
 const LLM_MODEL_HARD = String(process.env.LLM_MODEL_HARD || "deepseek-v4-pro").trim() || "deepseek-v4-pro";
 
-// 站内只读源码浏览（会员专享）：用服务端 GitHub Token 拉取私有仓库内容，访客不接触 GitHub。
+// 站内只读源码浏览：公开仓库任何人可看；私有仓库仅已登录访客或管理员可看。
+// 服务端用 GITHUB_TOKEN 拉取内容，浏览器不接触 GitHub，也不能 clone。
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || "";
 
 if (
@@ -661,40 +663,8 @@ async function grantMembershipMonths(email, months) {
   };
 }
 
-// 该请求能否看到私有仓库链接：管理员可见，或访客为会员。
-async function canSeeRepo(req) {
-  if (req.adminSession) return true;
-  if (req.visitor) return await visitorIsMember(req.visitor.email);
-  return false;
-}
-
-// 对外项目对象按是否会员决定 repoUrl 可见性。
-function gateRepo(item, allowed) {
-  if (allowed) return { ...item, repoLocked: false };
-  return { ...item, repoUrl: null, repoLocked: Boolean(item.repoUrl) };
-}
-
-// ===== 站内只读源码浏览（会员专享）=====
-
-// 会员中间件：登录 + 有效会员（或管理员）才放行。
-function requireMember(req, res, next) {
-  const visitor = verifyVisitorToken((req.get("x-access-token") || "").trim());
-  const admin = verifyAdminToken(readBearerToken(req));
-  if (!visitor && !admin) {
-    return res.status(401).json({ message: "需要登录后才能查看", code: "ACCESS_REQUIRED" });
-  }
-  if (admin) {
-    req.adminSession = admin;
-    return next();
-  }
-  req.visitor = visitor;
-  visitorIsMember(visitor.email)
-    .then((isMember) => {
-      if (!isMember) return res.status(403).json({ message: "源码浏览为会员专享功能。", code: "MEMBER_ONLY" });
-      return next();
-    })
-    .catch(() => res.status(500).json({ message: "服务异常，请稍后再试。" }));
-}
+// ===== 站内只读源码浏览 =====
+// 公开仓库匿名可读。私有仓库只要求登录（访客令牌或管理员令牌），不要求会员。
 
 function parseGitHubRepo(url) {
   const match = /github\.com[/:]([^/\s]+)\/([^/\s#?]+?)(?:\.git)?\/?$/i.exec(String(url || ""));
@@ -711,22 +681,160 @@ async function getProjectRepo(id) {
   return data && data.repoUrl ? parseGitHubRepo(data.repoUrl) : null;
 }
 
-async function githubApi(path, { raw = false } = {}) {
+async function githubApi(path, { raw = false, auth = true } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
+  const headers = {
+    Accept: raw ? "application/vnd.github.raw" : "application/vnd.github+json",
+    "User-Agent": "Heisd-Blog",
+    "X-GitHub-Api-Version": "2022-11-28",
+  };
+  if (auth) headers.Authorization = `Bearer ${GITHUB_TOKEN}`;
   try {
     return await fetch(`https://api.github.com${path}`, {
-      headers: {
-        Authorization: `Bearer ${GITHUB_TOKEN}`,
-        Accept: raw ? "application/vnd.github.raw" : "application/vnd.github+json",
-        "User-Agent": "Heisd-Blog",
-        "X-GitHub-Api-Version": "2022-11-28",
-      },
+      headers,
       signal: controller.signal,
     });
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function discardGitHubBody(resp) {
+  try { await resp.arrayBuffer(); } catch { /* 不记录响应正文 */ }
+}
+
+const repoAccessCache = new Map();
+
+function viewerLoggedIn(req) {
+  return Boolean(req && (req.adminSession || req.visitor));
+}
+
+function rememberRepoAccess(key, value) {
+  const ttl = value.state === "public" || value.state === "private" ? 10 * 60 * 1000 : 60 * 1000;
+  repoAccessCache.set(key, { value, expires: Date.now() + ttl });
+  return value;
+}
+
+async function probePublicRepo(owner, repo) {
+  const resp = await githubApi(`/repos/${owner}/${repo}`, { auth: false });
+  if (!resp.ok) {
+    await discardGitHubBody(resp);
+    return null;
+  }
+  const meta = await resp.json();
+  if (meta && meta.private) return null;
+  return { branch: meta.default_branch || "main" };
+}
+
+// 用 Token 判断仓库是公开还是私有。Token 看不到时，再匿名探一次：
+// 匿名能打开就是公开仓库；匿名也 404，则视为私有或 Token 未被授权。
+async function describeRepo(owner, repo) {
+  const key = `${owner}/${repo}`.toLowerCase();
+  const hit = repoAccessCache.get(key);
+  if (hit && hit.expires > Date.now()) return hit.value;
+
+  if (!GITHUB_TOKEN) {
+    const pub = await probePublicRepo(owner, repo);
+    const classified = classifyRepoVisibility({
+      tokenStatus: 0,
+      hasToken: false,
+      publicBranch: pub && pub.branch,
+    });
+    if (pub) classified.branch = pub.branch;
+    return rememberRepoAccess(key, classified);
+  }
+
+  const resp = await githubApi(`/repos/${owner}/${repo}`);
+  if (resp.ok) {
+    const meta = await resp.json();
+    const classified = classifyRepoVisibility({
+      tokenStatus: 200,
+      tokenPrivate: Boolean(meta.private),
+      hasToken: true,
+    });
+    classified.branch = meta.default_branch || "main";
+    return rememberRepoAccess(key, classified);
+  }
+  const rateLimited = resp.headers.get("x-ratelimit-remaining") === "0";
+  const tokenStatus = resp.status;
+  await discardGitHubBody(resp);
+  const pub = rateLimited ? null : await probePublicRepo(owner, repo);
+  const classified = classifyRepoVisibility({
+    tokenStatus,
+    rateLimited,
+    hasToken: true,
+    publicBranch: pub && pub.branch,
+  });
+  if (pub) classified.branch = pub.branch;
+  return rememberRepoAccess(key, classified);
+}
+
+function denyRepoRead(res, desc, req) {
+  const decision = repoReadDecision({ visibility: desc.state, loggedIn: viewerLoggedIn(req) });
+  if (!decision) return false;
+  res.status(decision.status).json({ message: decision.message, code: decision.code });
+  return true;
+}
+
+async function loadRepoForRead(req, res) {
+  let repo;
+  try {
+    repo = await getProjectRepo(req.params.id);
+  } catch (error) {
+    console.error("getProjectRepo failed:", error.message);
+    res.status(500).json({ message: "读取项目失败。" });
+    return null;
+  }
+  if (!repo) {
+    res.status(404).json({ message: "该项目未设置 GitHub 仓库链接。" });
+    return null;
+  }
+  let desc;
+  try {
+    desc = await describeRepo(repo.owner, repo.repo);
+  } catch (error) {
+    console.error("repo lookup failed:", error.message);
+    res.status(502).json({ message: "读取仓库失败，请稍后再试。" });
+    return null;
+  }
+  if (denyRepoRead(res, desc, req)) return null;
+  return { repo, desc };
+}
+
+function authorizeRepoPreview(req, res, next) {
+  const visitor = verifyVisitorToken((req.get("x-access-token") || "").trim());
+  if (visitor) req.visitor = visitor;
+  const admin = verifyAdminToken(readBearerToken(req));
+  if (admin) req.adminSession = admin;
+  loadRepoForRead(req, res)
+    .then((loaded) => {
+      if (loaded) next();
+    })
+    .catch((error) => {
+      console.error("preview authorize failed:", error.message);
+      if (!res.headersSent) res.status(500).json({ message: "无法开启预览，请稍后再试。" });
+    });
+}
+
+async function applyRepoGate(req, item) {
+  const repoUrl = String(item.repoUrl || "").trim();
+  if (!repoUrl) return { ...item, repoUrl: null, repoLocked: false, repoLogin: false };
+  const parsed = parseGitHubRepo(repoUrl);
+  if (!parsed) return { ...item, repoUrl: null, repoLocked: false, repoLogin: false };
+  let desc;
+  try {
+    desc = await describeRepo(parsed.owner, parsed.repo);
+  } catch (error) {
+    console.error("repo lookup failed:", error.message);
+    desc = { state: "upstream" };
+  }
+  const fields = shapeRepoFields({
+    repoUrl,
+    visibility: desc.state,
+    loggedIn: viewerLoggedIn(req),
+  });
+  return { ...item, ...fields };
 }
 
 const repoTreeCache = new Map();
@@ -755,7 +863,7 @@ async function previewProjectRepo(projectId) {
   return repo;
 }
 
-async function previewDefaultBranch(repo) {
+async function previewDefaultBranch(repo, { auth = true } = {}) {
   const key = `${repo.owner}/${repo.repo}`;
   const treeHit = repoTreeCache.get(key);
   if (treeHit && treeHit.expires > Date.now() && treeHit.value && treeHit.value.branch) {
@@ -763,7 +871,7 @@ async function previewDefaultBranch(repo) {
   }
   const hit = previewBranchCache.get(key);
   if (hit && hit.expires > Date.now()) return hit.branch;
-  const metaResp = await githubApi(`/repos/${repo.owner}/${repo.repo}`);
+  const metaResp = await githubApi(`/repos/${repo.owner}/${repo.repo}`, { auth });
   if (!metaResp.ok) throw new Error(`repo meta ${metaResp.status}`);
   const meta = await metaResp.json();
   const branch = meta.default_branch || "main";
@@ -771,9 +879,10 @@ async function previewDefaultBranch(repo) {
   return branch;
 }
 
-async function downloadRepoBlob(repo, branch, filePath) {
+async function downloadRepoBlob(repo, branch, filePath, { auth = true } = {}) {
   const treeResp = await githubApi(
-    `/repos/${repo.owner}/${repo.repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`
+    `/repos/${repo.owner}/${repo.repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`,
+    { auth }
   );
   if (!treeResp.ok) throw new Error(`tree ${treeResp.status}`);
   const tree = await treeResp.json();
@@ -784,30 +893,30 @@ async function downloadRepoBlob(repo, branch, filePath) {
     error.code = "TOO_LARGE";
     throw error;
   }
-  const blobResp = await githubApi(`/repos/${repo.owner}/${repo.repo}/git/blobs/${entry.sha}`, { raw: true });
+  const blobResp = await githubApi(`/repos/${repo.owner}/${repo.repo}/git/blobs/${entry.sha}`, { raw: true, auth });
   if (!blobResp.ok) throw new Error(`blob ${blobResp.status}`);
   return Buffer.from(await blobResp.arrayBuffer());
 }
 
-async function downloadRepoFile(repo, branch, filePath) {
+async function downloadRepoFile(repo, branch, filePath, { auth = true } = {}) {
   const encoded = filePath.split("/").map(encodeURIComponent).join("/");
   const resp = await githubApi(
     `/repos/${repo.owner}/${repo.repo}/contents/${encoded}?ref=${encodeURIComponent(branch)}`,
-    { raw: true }
+    { raw: true, auth }
   );
   if (resp.status === 404) return null;
   const buf = Buffer.from(await resp.arrayBuffer());
   if (!resp.ok) {
     const errText = buf.toString("utf8");
     if ((resp.status === 403 || resp.status === 400) && /too large|blobs up to 1 MB/i.test(errText)) {
-      return downloadRepoBlob(repo, branch, filePath);
+      return downloadRepoBlob(repo, branch, filePath, { auth });
     }
     throw new Error(`github contents ${resp.status}`);
   }
   const ctype = resp.headers.get("content-type") || "";
   if (ctype.includes("json")) {
     const errText = buf.toString("utf8");
-    if (/too large|blobs up to 1 MB/i.test(errText)) return downloadRepoBlob(repo, branch, filePath);
+    if (/too large|blobs up to 1 MB/i.test(errText)) return downloadRepoBlob(repo, branch, filePath, { auth });
     if (errText.trim().startsWith("[")) return null;
   }
   if (buf.length > PREVIEW_MAX_BYTES) {
@@ -821,11 +930,14 @@ async function downloadRepoFile(repo, branch, filePath) {
 async function fetchRepoFileBytes(projectId, filePath) {
   const repo = await previewProjectRepo(projectId);
   if (!repo) return null;
-  const branch = await previewDefaultBranch(repo);
-  const key = `${repo.owner}/${repo.repo}@${branch}:${filePath}`;
+  const desc = await describeRepo(repo.owner, repo.repo);
+  if (desc.state !== "public" && desc.state !== "private") return null;
+  const auth = desc.auth !== false;
+  const branch = desc.branch || await previewDefaultBranch(repo, { auth });
+  const key = `${repo.owner}/${repo.repo}@${branch}:${filePath}:${auth ? "auth" : "pub"}`;
   const cached = previewByteCache.get(key);
   if (cached && cached.expires > Date.now()) return { bytes: cached.bytes };
-  const bytes = await downloadRepoFile(repo, branch, filePath);
+  const bytes = await downloadRepoFile(repo, branch, filePath, { auth });
   if (!bytes) return null;
   rememberPreviewBytes(key, bytes);
   return { bytes };
@@ -2476,22 +2588,11 @@ app.post("/api/assistant/chat", requireVisitor, async (req, res) => {
   return res.json(payload);
 });
 
-// 源码浏览（会员专享）：项目私有仓库的文件树
-app.get("/api/projects/:id/repo/tree", requireMember, async (req, res) => {
-  if (!GITHUB_TOKEN) {
-    return res.status(503).json({ message: "源码浏览尚未配置（缺少 GitHub Token）。" });
-  }
-  let repo;
-  try {
-    repo = await getProjectRepo(req.params.id);
-  } catch (error) {
-    console.error("getProjectRepo failed:", error.message);
-    return res.status(500).json({ message: "读取项目失败。" });
-  }
-  if (!repo) {
-    return res.status(404).json({ message: "该项目未设置 GitHub 仓库链接。" });
-  }
-
+// 源码浏览：公开仓库匿名可读；私有仓库要先登录（访客或管理员，不要求会员）。
+app.get("/api/projects/:id/repo/tree", attachViewer, async (req, res) => {
+  const loaded = await loadRepoForRead(req, res);
+  if (!loaded) return;
+  const { repo, desc } = loaded;
   const cacheKey = `${repo.owner}/${repo.repo}`;
   const cached = repoTreeCache.get(cacheKey);
   if (cached && Date.now() < cached.expires) {
@@ -2499,19 +2600,14 @@ app.get("/api/projects/:id/repo/tree", requireMember, async (req, res) => {
   }
 
   try {
-    const metaResp = await githubApi(`/repos/${repo.owner}/${repo.repo}`);
-    if (!metaResp.ok) {
-      return res
-        .status(metaResp.status === 404 ? 404 : 502)
-        .json({ message: "无法访问该仓库，请检查仓库地址与 GitHub Token 权限。" });
-    }
-    const meta = await metaResp.json();
-    const branch = meta.default_branch || "main";
-
+    const branch = desc.branch || "main";
+    const auth = desc.auth !== false;
     const treeResp = await githubApi(
-      `/repos/${repo.owner}/${repo.repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`
+      `/repos/${repo.owner}/${repo.repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`,
+      { auth }
     );
     if (!treeResp.ok) {
+      await discardGitHubBody(treeResp);
       return res.status(502).json({ message: "读取文件树失败。" });
     }
     const treeData = await treeResp.json();
@@ -2520,7 +2616,7 @@ app.get("/api/projects/:id/repo/tree", requireMember, async (req, res) => {
       .slice(0, 4000)
       .map((e) => ({ path: e.path, type: e.type === "tree" ? "dir" : "file", size: e.size || 0 }));
 
-    const value = { repo: cacheKey, branch, truncated: Boolean(treeData.truncated), entries };
+    const value = { repo: cacheKey, branch, private: desc.state === "private", truncated: Boolean(treeData.truncated), entries };
     repoTreeCache.set(cacheKey, { value, expires: Date.now() + 5 * 60 * 1000 });
     return res.json(value);
   } catch (error) {
@@ -2529,29 +2625,23 @@ app.get("/api/projects/:id/repo/tree", requireMember, async (req, res) => {
   }
 });
 
-// 源码浏览（会员专享）：单个文件内容（只读，不提供下载）
-app.get("/api/projects/:id/repo/file", requireMember, async (req, res) => {
-  if (!GITHUB_TOKEN) {
-    return res.status(503).json({ message: "源码浏览尚未配置（缺少 GitHub Token）。" });
-  }
+// 源码浏览：单个文件内容（只读，不提供下载）。私有仓库的正文不会发给未登录请求。
+app.get("/api/projects/:id/repo/file", attachViewer, async (req, res) => {
   const path = String(req.query.path || "").replace(/^\/+/, "");
   if (!path || path.includes("..")) {
     return res.status(400).json({ message: "路径不合法。" });
   }
-  let repo;
-  try {
-    repo = await getProjectRepo(req.params.id);
-  } catch (error) {
-    return res.status(500).json({ message: "读取项目失败。" });
-  }
-  if (!repo) {
-    return res.status(404).json({ message: "该项目未设置 GitHub 仓库链接。" });
-  }
+  const loaded = await loadRepoForRead(req, res);
+  if (!loaded) return;
+  const { repo, desc } = loaded;
 
   try {
     const encodedPath = path.split("/").map(encodeURIComponent).join("/");
-    const resp = await githubApi(`/repos/${repo.owner}/${repo.repo}/contents/${encodedPath}`);
+    const resp = await githubApi(`/repos/${repo.owner}/${repo.repo}/contents/${encodedPath}`, {
+      auth: desc.auth !== false,
+    });
     if (!resp.ok) {
+      await discardGitHubBody(resp);
       return res.status(resp.status === 404 ? 404 : 502).json({ message: "读取文件失败。" });
     }
     const data = await resp.json();
@@ -2576,9 +2666,9 @@ app.get("/api/projects/:id/repo/file", requireMember, async (req, res) => {
   }
 });
 
-// HTML 预览用的仓库文件代理。票据只能读本项目仓库，不能代替会员会话。
+// HTML 预览票据：公开仓库可匿名领取；私有仓库必须已登录。票据本身不含会员令牌。
 registerRepoPreviewRoutes(app, {
-  requireMember,
+  authorize: authorizeRepoPreview,
   githubConfigured: () => Boolean(GITHUB_TOKEN),
   resolveRepo: previewProjectRepo,
   fetchFile: fetchRepoFileBytes,
@@ -2608,8 +2698,7 @@ app.get("/api/projects", attachViewer, async (req, res) => {
       throw error;
     }
 
-    const allowed = await canSeeRepo(req);
-    return res.json((data || []).map(toListItem).map((item) => gateRepo(item, allowed)));
+    return res.json(await Promise.all((data || []).map(async (row) => applyRepoGate(req, toListItem(row)))));
   } catch (error) {
     console.error("Failed to read projects:", error.message);
     return res.status(500).json({ message: "Failed to read projects", error: error.message });
@@ -2661,8 +2750,7 @@ app.get("/api/projects/:id", attachViewer, async (req, res) => {
       return res.status(404).json({ message: "Project not found" });
     }
 
-    const allowed = await canSeeRepo(req);
-    return res.json(gateRepo(data, allowed));
+    return res.json(await applyRepoGate(req, data));
   } catch (error) {
     console.error("Failed to read project:", error.message);
     return res.status(500).json({ message: "Failed to read project", error: error.message });
