@@ -4020,6 +4020,12 @@ app.use((err, req, res, next) => {
   return res.status(status).json({ message: err.message || "Internal server error" });
 });
 
+const { ensureFrontendBuild } = require("./scripts/ensure-frontend-build");
+if (!ensureFrontendBuild()) {
+  console.error("Refusing to start: frontend/dist/index.html is missing.");
+  process.exit(1);
+}
+
 Promise.allSettled([ensureVideoBucket(), ensureImageBucket(), ensurePublicProjects()]).finally(() => {
   app.listen(PORT, () => {
     console.log(`Server running at http://localhost:${PORT}`);

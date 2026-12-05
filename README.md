@@ -363,7 +363,7 @@ npm install
 npm run build
 ```
 
-`npm run build` 会安装 `frontend/` 的依赖并执行 Vite 生产构建，结果在 `frontend/dist`。Express 读的就是这个目录。
+`npm install` 会执行 `postinstall`，安装 `frontend/` 的依赖（含 Vite，即使 `NODE_ENV=production`）并构建到 `frontend/dist`。`npm run build` 会强制再构建一次。Express 读的就是 `frontend/dist/index.html`。`dist/` 不进 git。
 
 一边改页面、一边看效果时，开两个终端：
 
@@ -411,16 +411,22 @@ http://localhost:3000
 
 ## 部署说明
 
-站点只部署在 Render。仓库里的 `Dockerfile` 使用 `node:22-slim`：安装依赖、构建 `frontend/`、再执行 `node server.js`。
+站点只部署在 Render。页面 HTML 来自 `frontend/dist/index.html`，这个目录被 gitignore，必须在部署时构建出来。
 
-如果 Render 使用的是原生 Node 而不是 Docker，构建命令和启动命令写成：
+`npm install` 的 `postinstall` 会安装前端依赖并执行 Vite 构建。`NODE_ENV=production` 时也会带上 Vite（`npm install --include=dev`，并暂时把这次安装的 `NODE_ENV` 设为 `development`）。启动命令如果是 `node server.js` 或 `npm start`，进程在监听端口之前还会再检查一次：没有 `frontend/dist/index.html` 就现场构建，构建失败则直接退出，而不是把每个页面都报成 500。
+
+不要使用 `npm install --ignore-scripts`，除非接着手动执行 `npm run build`。
+
+仓库里的 `Dockerfile` 使用 `node:22-slim`，同样会先构建前端再 `node server.js`。
+
+原生 Node 的构建命令和启动命令可以是：
 
 ```bash
-npm install && npm run build
+npm install
 ```
 
 ```bash
-npm start
+node server.js
 ```
 
 ### 部署到 Render
