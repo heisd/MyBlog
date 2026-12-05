@@ -134,8 +134,8 @@ export function startPage() {
           浏览源码（站内只读）
         </button></div>`;
       }
-      if (project.repoLocked) {
-        return `<div class="repo-locked">🔒 该项目源码仓库为私有，仅 <strong>会员</strong> 可见。<a class="repo-cta" href="/welcome">⭐ 去开通会员 →</a></div>`;
+      if (project.repoLogin) {
+        return `<div class="repo-locked">登录后可以在站内浏览这个仓库的源码。<a class="repo-cta" href="/welcome">登录后浏览 →</a></div>`;
       }
       return "";
     }
@@ -576,6 +576,7 @@ export function startPage() {
       );
       const data = await res.json().catch(() => ({}));
       if (res.status === 401) {
+        if (data.code === "LOGIN_REQUIRED") throw new Error(data.message || "登录后才能浏览这个私有仓库的源码。");
         window.location.href = "/welcome";
         throw new Error("auth");
       }
@@ -666,6 +667,20 @@ export function startPage() {
       });
     }
 
+    function cvRejectLoggedOut(status, data) {
+      if (status !== 401) return false;
+      if (data && data.code === "LOGIN_REQUIRED") {
+        cvNotice = data.message || "登录后才能浏览这个私有仓库的源码。";
+        cvKind = "source";
+        cvMode = "source";
+        cvRenderSource();
+        cvSyncChrome();
+        return true;
+      }
+      window.location.href = "/welcome";
+      return true;
+    }
+
     async function cvLoadFile(path) {
       const seq = ++cvSeq;
       cvLoading = true;
@@ -686,7 +701,7 @@ export function startPage() {
         );
         const data = await res.json().catch(() => ({}));
         if (seq !== cvSeq) return;
-        if (res.status === 401) { window.location.href = "/welcome"; return; }
+        if (cvRejectLoggedOut(res.status, data)) return;
         if (!res.ok) {
           cvNotice = data.message || "读取失败";
           cvRenderSource();
@@ -744,6 +759,10 @@ export function startPage() {
       try {
         const res = await fetch(`${API_BASE}/api/projects/${encodeURIComponent(id)}/repo/tree`, { headers: accessHeaders() });
         const data = await res.json().catch(() => ({}));
+        if (res.status === 401 && data.code === "LOGIN_REQUIRED") {
+          cvFilesEl.innerHTML = `<div class='cv-loading'>${escapeHtml(data.message || "登录后才能浏览这个私有仓库的源码。")} <a href="/welcome">去登录</a></div>`;
+          return;
+        }
         if (res.status === 401) { window.location.href = "/welcome"; return; }
         if (!res.ok) { cvFilesEl.innerHTML = `<div class='cv-loading'>${escapeHtml(data.message || "加载失败")}</div>`; return; }
         cvTitleEl.textContent = data.repo || "源码浏览";
