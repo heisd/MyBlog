@@ -1,6 +1,8 @@
 <script setup>
 import { onBeforeUnmount, onMounted } from "vue";
 import { startPage } from "./pets.js";
+import SiteHeader from "../components/SiteHeader.vue";
+import SiteFooter from "../components/SiteFooter.vue";
 
 let stop = () => {};
 onMounted(() => {
@@ -10,19 +12,7 @@ onBeforeUnmount(() => stop());
 </script>
 
 <template>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="/">Heisd.Stark</a>
-      <nav class="nav">
-        <a href="/">首页</a>
-        <a href="/projects">项目归档</a>
-        <a href="/forum">论坛</a>
-        <a href="/space">我的空间</a>
-        <a href="/contact">联系我</a>
-        <a href="/admin-login">进入后台</a>
-      </nav>
-    </div>
-  </header>
+  <SiteHeader />
 
   <main class="wrap">
     <section class="panel" id="auth-gate" hidden>
@@ -64,6 +54,7 @@ onBeforeUnmount(() => stop());
       <div class="dex" id="dex"></div>
     </div>
   </main>
+  <SiteFooter />
 </template>
 
 <style>

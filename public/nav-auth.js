@@ -1,5 +1,5 @@
-/* 全局登录态导航项：未登录显示「登录 / 注册」，已登录显示头像 + 用户名 + 退出。
-   登录态以 localStorage 中的访问令牌为准（全站通用），并异步用 profile/verify 校正。 */
+/* 全局登录态：未登录在页眉放一个「登录」，已登录显示头像、用户名和退出。
+   宠物和私信放进「更多」/ 移动菜单，避免再把一条登录做成第二个按钮。 */
 (function () {
   "use strict";
   var API_BASE = "https://myblogbackend-njns.onrender.com";
@@ -9,7 +9,6 @@
   var AVKEY = "cachedAvatar";
   var unreadCount = 0;
 
-  function navEl() { return document.querySelector(".nav"); }
   function loggedIn() { return !!(localStorage.getItem(VKEY) || localStorage.getItem(AKEY)); }
   function clearAuth() {
     localStorage.removeItem(VKEY);
@@ -21,15 +20,8 @@
 
   var style = document.createElement("style");
   style.textContent =
-    ".nav-auth{display:inline-flex;gap:16px;align-items:center}" +
-    ".nav-auth a{color:var(--muted,#6b625b);text-decoration:none;font-size:.96rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:8px}" +
-    ".nav-auth a:hover{color:var(--accent-dark,#8e4317)}" +
-    ".nav-auth .nav-auth-login{padding:4px 14px;border:1px solid var(--accent,#cc6a2d);border-radius:999px;color:var(--accent-dark,#8e4317)}" +
-    ".nav-auth .nav-auth-login:hover{background:rgba(204,106,45,.1)}" +
-    ".nav-auth .nav-auth-out{color:#b91c1c}" +
     ".nav-av{width:26px;height:26px;border-radius:50%;object-fit:cover;border:1px solid var(--line,#e5dbcf);background:#f0ddc8;flex:none}" +
-    ".nav-av-fb{display:inline-flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(135deg,#cc6a2d,#8e4317);font-weight:800;font-size:.8rem}" +
-    ".nav-dm-badge{background:var(--accent,#cc6a2d);color:#fff;border-radius:999px;font-size:.72rem;font-weight:800;padding:1px 7px;margin-left:2px}";
+    ".nav-dm-badge{background:#9a4516;color:#fff;border-radius:999px;font-size:.72rem;font-weight:800;padding:1px 7px;margin-left:6px}";
   document.head.appendChild(style);
 
   function avatarNode() {
@@ -38,44 +30,47 @@
     var img = document.createElement("img");
     img.className = "nav-av";
     img.src = av || AVATAR_PH;
-    img.alt = name;
+    img.alt = "";
     img.onerror = function () { img.onerror = null; img.src = AVATAR_PH; };
     return img;
   }
 
-  function render() {
-    var nav = navEl();
-    if (!nav) return;
-    var old = nav.querySelector(".nav-auth");
-    if (old) old.remove();
+  function fillExtras() {
+    document.querySelectorAll("[data-nav-extra]").forEach(function (slot) {
+      slot.replaceChildren();
+      if (!localStorage.getItem(VKEY)) return;
+      var pet = document.createElement("a");
+      pet.href = "/pets";
+      pet.textContent = "宠物";
+      slot.appendChild(pet);
+      var dm = document.createElement("a");
+      dm.href = "/messages";
+      dm.appendChild(document.createTextNode("私信"));
+      if (unreadCount > 0) {
+        var badge = document.createElement("span");
+        badge.className = "nav-dm-badge";
+        badge.textContent = unreadCount > 99 ? "99+" : String(unreadCount);
+        dm.appendChild(badge);
+      }
+      slot.appendChild(dm);
+    });
+  }
 
-    var wrap = document.createElement("span");
-    wrap.className = "nav-auth";
+  function render() {
+    var slot = document.querySelector("[data-auth-slot]");
+    if (!slot) return;
+    slot.replaceChildren();
 
     if (loggedIn()) {
-      // 宠物入口（仅普通账号）
-      if (localStorage.getItem(VKEY)) {
-        var pet = document.createElement("a");
-        pet.href = "/pets";
-        pet.title = "我的宠物";
-        pet.textContent = "🐾 宠物";
-        wrap.appendChild(pet);
-      }
-      // 私信入口（仅普通账号；管理员无私信）+ 未读小红点
-      if (localStorage.getItem(VKEY)) {
-        var dm = document.createElement("a");
-        dm.href = "/messages";
-        dm.title = "私信";
-        dm.innerHTML = "✉ 私信" + (unreadCount > 0 ? ' <span class="nav-dm-badge">' + (unreadCount > 99 ? "99+" : unreadCount) + "</span>" : "");
-        wrap.appendChild(dm);
-      }
       var who = document.createElement("a");
       who.href = "/space";
       who.title = "进入我的空间";
       who.appendChild(avatarNode());
       var nameSpan = document.createElement("span");
+      nameSpan.className = "nav-auth-name";
       nameSpan.textContent = localStorage.getItem(UKEY) || "我的账号";
       who.appendChild(nameSpan);
+      slot.appendChild(who);
 
       var out = document.createElement("a");
       out.className = "nav-auth-out";
@@ -86,19 +81,18 @@
         clearAuth();
         location.reload();
       });
-      wrap.appendChild(who);
-      wrap.appendChild(out);
+      slot.appendChild(out);
     } else {
       var login = document.createElement("a");
-      login.className = "nav-auth-login";
+      login.className = "site-login";
       login.href = "/welcome";
-      login.textContent = "登录 / 注册";
-      wrap.appendChild(login);
+      login.textContent = "登录";
+      if (location.pathname === "/welcome") login.setAttribute("aria-current", "page");
+      slot.appendChild(login);
     }
-    nav.appendChild(wrap);
+    fillExtras();
   }
 
-  // 校正登录态、用户名与头像（非阻塞；仅在明确 401 时清除，5xx/网络错误保持原态）。
   function refresh() {
     var v = localStorage.getItem(VKEY);
     var a = localStorage.getItem(AKEY);
@@ -115,7 +109,6 @@
           render();
         })
         .catch(function () {});
-      // 未读私信数（用于导航栏小红点）
       fetch(API_BASE + "/api/messages/unread-count", { headers: { "X-Access-Token": v } })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) { if (d && typeof d.count === "number") { unreadCount = d.count; render(); } })
@@ -140,8 +133,8 @@
 
   render();
   refresh();
+  document.addEventListener("site-header-ready", render);
 
-  // 全站浮动宠物挂件（仅登录的普通账号）。在每个引入 nav-auth 的页面自动注入。
   if (localStorage.getItem(VKEY) && !document.getElementById("pets-widget-js")) {
     var pw = document.createElement("script");
     pw.id = "pets-widget-js";

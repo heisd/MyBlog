@@ -1,6 +1,8 @@
 <script setup>
 import { onBeforeUnmount, onMounted } from "vue";
 import { startPage } from "./forum.js";
+import SiteHeader from "../components/SiteHeader.vue";
+import SiteFooter from "../components/SiteFooter.vue";
 
 let stop = () => {};
 onMounted(() => {
@@ -10,19 +12,7 @@ onBeforeUnmount(() => stop());
 </script>
 
 <template>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="/">Heisd.Stark</a>
-      <nav class="nav">
-        <a href="/">首页</a>
-        <a href="/projects">项目归档</a>
-        <a href="/forum">论坛</a>
-        <a href="/space">我的空间</a>
-        <a href="/contact">联系我</a>
-        <a href="/admin-login">进入后台</a>
-      </nav>
-    </div>
-  </header>
+  <SiteHeader />
 
   <main class="wrap">
     <section class="hero">
@@ -111,6 +101,7 @@ onBeforeUnmount(() => stop());
     </section>
     </div><!-- /#forum-main -->
   </main>
+  <SiteFooter />
 </template>
 
 <style>
@@ -129,6 +120,9 @@ onBeforeUnmount(() => stop());
     * { box-sizing: border-box; }
     body {
       margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
       font-family: Georgia, "Times New Roman", serif;
       color: var(--ink);
       background:
@@ -151,7 +145,7 @@ onBeforeUnmount(() => stop());
     .nav { display: flex; gap: 16px; flex-wrap: wrap; }
     .nav a { color: var(--muted); text-decoration: none; font-size: 0.96rem; font-weight: 700; }
     .nav a:hover { color: var(--accent-dark); }
-    .wrap { max-width: 1000px; margin: 0 auto; padding: 40px 24px 80px; }
+    .wrap { max-width: 1000px; margin: 0 auto; padding: 36px 24px 72px; flex: 1; }
     .hero {
       background: var(--paper); border: 1px solid rgba(229, 219, 207, 0.96);
       border-radius: 26px; padding: 36px 40px; margin-bottom: 24px; box-shadow: var(--shadow);

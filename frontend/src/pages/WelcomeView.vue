@@ -1,6 +1,8 @@
 <script setup>
 import { onBeforeUnmount, onMounted } from "vue";
 import { startPage } from "./welcome.js";
+import SiteHeader from "../components/SiteHeader.vue";
+import SiteFooter from "../components/SiteFooter.vue";
 
 let stop = () => {};
 onMounted(() => {
@@ -10,17 +12,7 @@ onBeforeUnmount(() => stop());
 </script>
 
 <template>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="/">Heisd.Stark</a>
-      <nav class="nav">
-        <a href="/">首页</a>
-        <a href="/forum">论坛</a>
-        <a href="/contact">联系我</a>
-        <a href="/admin-login">进入后台</a>
-      </nav>
-    </div>
-  </header>
+  <SiteHeader />
 
   <main class="wrap">
     <div class="eyebrow">Project Space</div>
@@ -109,6 +101,7 @@ onBeforeUnmount(() => stop());
       <p style="margin-top:14px;"><button type="button" id="logout-btn" class="button button-secondary">退出登录</button></p>
     </div>
   </main>
+  <SiteFooter />
 </template>
 
 <style>
@@ -127,6 +120,9 @@ onBeforeUnmount(() => stop());
     * { box-sizing: border-box; }
     body {
       margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
       font-family: Georgia, "Times New Roman", serif;
       color: var(--ink);
       background:
@@ -151,16 +147,16 @@ onBeforeUnmount(() => stop());
     .nav { display: flex; gap: 16px; flex-wrap: wrap; }
     .nav a { color: var(--muted); text-decoration: none; font-size: 0.96rem; font-weight: 700; }
     .nav a:hover { color: var(--accent-dark); }
-    .wrap { max-width: 560px; margin: 0 auto; padding: 70px 24px 60px; }
+    .wrap { max-width: 560px; margin: 0 auto; padding: 28px 20px 48px; flex: 1; }
     .eyebrow { letter-spacing: 0.24em; text-transform: uppercase; color: var(--accent-dark); font-size: 12px; font-weight: 700; margin-bottom: 14px; text-align: center; }
     h1 { margin: 0 0 12px; font-size: clamp(2.2rem, 5vw, 3.2rem); line-height: 1.05; text-align: center; }
-    .lead { margin: 0 auto 30px; color: var(--muted); max-width: 46ch; line-height: 1.85; text-align: center; }
+    .lead { margin: 0 auto 18px; color: var(--muted); max-width: 46ch; line-height: 1.75; text-align: center; }
     .auth-card {
       background: var(--paper);
       border: 1px solid rgba(229, 219, 207, 0.96);
       border-radius: 24px;
       box-shadow: var(--shadow);
-      padding: 28px;
+      padding: 22px;
     }
     .tabs { display: flex; gap: 8px; background: rgba(229,219,207,0.5); padding: 5px; border-radius: 999px; margin-bottom: 22px; }
     .tabs button {
@@ -169,7 +165,22 @@ onBeforeUnmount(() => stop());
       transition: background-color 150ms ease, color 150ms ease;
     }
     .tabs button.active { background: #fff; color: var(--accent-dark); box-shadow: 0 4px 12px rgba(68,48,30,0.08); }
-    .auth-form { display: grid; gap: 14px; }
+    .auth-form { display: grid; gap: 12px; }
+    #register-form .button-primary { scroll-margin-bottom: 28px; }
+    @media (max-height: 860px) {
+      .wrap { padding: 12px 16px 32px; }
+      .eyebrow { margin-bottom: 6px; }
+      h1 { font-size: 1.75rem; margin-bottom: 8px; }
+      .lead { margin-bottom: 12px; font-size: 0.95rem; line-height: 1.6; }
+      .auth-card { padding: 14px; }
+      .tabs { margin-bottom: 12px; }
+      .auth-form { gap: 8px; }
+      .auth-form input[type="email"],
+      .auth-form input[type="password"],
+      .auth-form input[type="text"]:not(.hp) { padding: 9px 12px; }
+      #reg-apply { font-size: 0.8rem; line-height: 1.45; }
+      .button { padding: 11px 16px; }
+    }
     [hidden] { display: none !important; }
     .auth-form label { font-weight: 700; font-size: 0.92rem; display: grid; gap: 6px; }
     .auth-form input[type="email"],

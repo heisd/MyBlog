@@ -3794,6 +3794,7 @@ async function ensurePublicProjects() {
     if (!project || !project.id || !project.title || !project.content) continue;
     try {
       await insertPublicProjectIfMissing(project);
+      await refreshSeedCopyIfUnchanged(project);
     } catch (error) {
       console.error(`Seed project ${project.id} failed:`, error.message);
     }
@@ -3843,6 +3844,57 @@ async function insertPublicProjectIfMissing(project) {
   if (!error) console.log(`Seeded public project ${project.id}`);
 }
 
+// Only rewrite a seed row when it still matches the previous public copy.
+// A later edit in the admin is left alone.
+const SEED_COPY_MARKERS = {
+  "zhiyuan-x2-edu-humanoid": {
+    summaryIncludes: "SoC1 仓库仍为空",
+    contentIncludes: "SoC1 的智能体仓库仍然是空的",
+  },
+  "micro-ros-robot-control-system": {
+    titleEquals: "Micro-ROS Robot Control System",
+    contentIncludes: "This project focused on building a compact robot control system",
+  },
+  "ai-vision-grasping-system": {
+    titleEquals: "AI Vision Grasping System",
+    contentIncludes: "This system combined RGB camera input",
+  },
+  "voice-controlled-robot-assistant": {
+    titleEquals: "Voice-Controlled Robot Assistant",
+    contentIncludes: "This project explored how to make a mobile robot easier to use",
+  },
+};
+
+async function refreshSeedCopyIfUnchanged(project) {
+  const marker = SEED_COPY_MARKERS[project.id];
+  if (!marker) return;
+  const { data, error } = await supabase
+    .from("projects")
+    .select("id, title, summary, content")
+    .eq("id", project.id)
+    .maybeSingle();
+  if (error || !data) {
+    if (error) console.error(`Seed refresh read ${project.id} failed:`, error.message);
+    return;
+  }
+  const summary = String(data.summary || "");
+  const content = String(data.content || "");
+  const titleOk = !marker.titleEquals || data.title === marker.titleEquals;
+  const summaryOk = !marker.summaryIncludes || summary.includes(marker.summaryIncludes);
+  const contentOk = !marker.contentIncludes || content.includes(marker.contentIncludes);
+  if (!titleOk || !summaryOk || !contentOk) return;
+  const { error: updateError } = await supabase
+    .from("projects")
+    .update({
+      title: project.title,
+      summary: project.summary || "",
+      content: project.content,
+    })
+    .eq("id", project.id);
+  if (updateError) console.error(`Seed refresh ${project.id} failed:`, updateError.message);
+  else console.log(`Refreshed public copy for ${project.id}`);
+}
+
 async function resolvePageSeo(req) {
   const origin = requestOrigin(req);
   const image = `${origin}/assets/x2-cover.svg`;
@@ -3871,9 +3923,16 @@ async function resolvePageSeo(req) {
       canonical: `${origin}/projects`,
     });
   }
+  if (pathName === "/about") {
+    return page({
+      title: "关于 | Heisd.Stark",
+      description: "关于 Heisd.Stark：在中国学习机器人方向，记录机器人控制、计算机视觉与 AI 实践。",
+      canonical: `${origin}/about`,
+    });
+  }
   if (pathName === "/contact") {
     return page({
-      title: "联系我 | Heisd.Stark",
+      title: "联系 | Heisd.Stark",
       description: "给 Heisd.Stark 留言，或发邮件到 2284610019@qq.com。",
       canonical: `${origin}/contact`,
     });

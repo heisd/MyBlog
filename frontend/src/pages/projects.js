@@ -1,3 +1,12 @@
+import { presentProject, summaryHtml, cardCoverSrc } from "../lib/project-copy.js";
+import {
+  canonicalizeTags,
+  partitionFilters,
+  projectMatchesCategory,
+  canonicalTag,
+  normTag,
+} from "../lib/project-filters.js";
+
 export function startPage() {
   const stops = [];
   const docAdd = Document.prototype.addEventListener;
@@ -41,6 +50,7 @@ export function startPage() {
     let activeCategory = "全部";
     let searchTerm = "";
     let sortOrder = "newest";
+    let showMore = false;
 
     // 置顶项目始终排在前，其余按日期（新→旧 或 旧→新）排序。
     function sortProjects(list) {
@@ -53,16 +63,6 @@ export function startPage() {
         return sortOrder === "newest" ? db.localeCompare(da) : da.localeCompare(db);
       });
     }
-
-    // 关键词分类规则：按从“具体”到“宽泛”的优先级匹配，命中第一个即归类。
-    // （机器人/嵌入式较宽泛，放在视觉/语音/AI 之后，避免抢分类。）
-    const CATEGORY_RULES = [
-      { name: "视觉", keys: ["视觉", "图像", "检测", "vision", "opencv", "yolo", "抓取", "相机", "摄像头"] },
-      { name: "语音", keys: ["语音", "voice", "麦克风", "whisper", "对话", "asr", "声音"] },
-      { name: "AI", keys: ["深度学习", "机器学习", "神经网络", "llm", "大模型", "模型"] },
-      { name: "机器人", keys: ["机器人", "robot", "ros", "micro-ros", "底盘", "机械臂", "运动控制"] },
-      { name: "嵌入式", keys: ["esp32", "嵌入式", "pcb", "传感器", "iot", "单片机", "stm32", "arduino", "硬件"] },
-    ];
 
     function escapeHtml(text) {
       return String(text ?? "")
@@ -78,18 +78,9 @@ export function startPage() {
       return trimmed ? escapeHtml(trimmed.charAt(0)) : "◎";
     }
 
-    function detectCategory(project) {
-      const text = `${project.title || ""} ${project.summary || ""}`.toLowerCase();
-      for (const rule of CATEGORY_RULES) {
-        if (rule.keys.some((key) => text.includes(key))) return rule.name;
-      }
-      return "其他";
-    }
-
-    // 优先用后台填写的真实标签；没有标签的旧项目回退到关键词自动分类。
     function projectTags(project) {
       const tags = Array.isArray(project.tags) ? project.tags.filter(Boolean) : [];
-      return tags.length ? tags : [detectCategory(project)];
+      return canonicalizeTags(tags);
     }
 
     function delay(ms) {
@@ -137,19 +128,20 @@ export function startPage() {
         .slice(0, 4)
         .map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`)
         .join("");
+      const cover = cardCoverSrc(project);
       return `
         <article class="card" style="--i:${index}">
-          <div class="cover">
+          <div class="cover${cover ? "" : " cover-empty"}">
             ${project.pinned ? '<span class="pin-badge">★ 置顶</span>' : ""}
             <span class="cover-ph">${firstChar(project.title)}</span>
-            <img src="${escapeHtml(project.coverImage)}" alt="${escapeHtml(project.title)}"
+            ${cover ? `<img src="${escapeHtml(cover)}" alt=""
                  loading="lazy" referrerpolicy="no-referrer"
-                 onerror="this.classList.add('broken')">
+                 onerror="this.classList.add('broken'); this.parentElement.classList.add('cover-fallback')">` : ""}
           </div>
           <div class="content">
             <div class="meta">${escapeHtml(project.date || "未设置日期")}</div>
             <h2 class="title">${escapeHtml(project.title)}</h2>
-            <p class="summary">${escapeHtml(project.summary)}</p>
+            <p class="summary">${summaryHtml(project.summary)}</p>
             <div class="tags">
               ${tagsHtml}
               ${project.videoUrl ? '<span class="tag tag-soft">含演示视频</span>' : ""}
@@ -163,30 +155,32 @@ export function startPage() {
         </article>`;
     }
 
+    function chipButton(name, count, active) {
+      return `<button type="button" class="chip${active ? " active" : ""}" data-cat="${escapeHtml(name)}">${escapeHtml(name)}<span class="chip-n">${count}</span></button>`;
+    }
+
     function buildFilters() {
-      const counts = new Map();
-      allProjects.forEach((project) => {
-        projectTags(project).forEach((tag) => counts.set(tag, (counts.get(tag) || 0) + 1));
-      });
-      const preferred = ["视觉", "语音", "AI", "机器人", "嵌入式", "其他"];
-      const tags = Array.from(counts.keys()).sort((a, b) => {
-        const ra = preferred.indexOf(a) === -1 ? 999 : preferred.indexOf(a);
-        const rb = preferred.indexOf(b) === -1 ? 999 : preferred.indexOf(b);
-        return ra !== rb ? ra - rb : a.localeCompare(b, "zh");
-      });
-      const names = ["全部"].concat(tags);
-      filtersEl.innerHTML = names
-        .map((name) => {
-          const count = name === "全部" ? allProjects.length : counts.get(name);
-          return `<button type="button" class="chip${name === activeCategory ? " active" : ""}" data-cat="${escapeHtml(name)}">${escapeHtml(name)}<span class="chip-n">${count}</span></button>`;
-        })
-        .join("");
+      const filtersMore = document.getElementById("filters-more");
+      const { primary, secondary } = partitionFilters(allProjects, projectTags);
+      filtersEl.innerHTML = [
+        chipButton("全部", allProjects.length, activeCategory === "全部"),
+        ...primary.map((item) => chipButton(item.name, item.count, normTag(item.name) === normTag(activeCategory))),
+        secondary.length
+          ? `<button type="button" class="chip more" data-more="1" aria-expanded="${showMore ? "true" : "false"}">${showMore ? "收起" : "更多"}</button>`
+          : "",
+      ].join("");
+      if (filtersMore) {
+        filtersMore.hidden = !showMore || !secondary.length;
+        filtersMore.innerHTML = secondary
+          .map((item) => chipButton(item.name, item.count, normTag(item.name) === normTag(activeCategory)))
+          .join("");
+      }
     }
 
     function render(animate = false) {
       listEl.classList.toggle("no-anim", !animate);
       const filtered = allProjects.filter((project) => {
-        const inCategory = activeCategory === "全部" || projectTags(project).includes(activeCategory);
+        const inCategory = projectMatchesCategory(projectTags(project), activeCategory);
         const haystack = `${project.title || ""} ${project.summary || ""} ${projectTags(project).join(" ")}`.toLowerCase();
         const inSearch = !searchTerm || haystack.includes(searchTerm);
         return inCategory && inSearch;
@@ -222,13 +216,21 @@ export function startPage() {
       });
     }
 
-    filtersEl.addEventListener("click", (event) => {
-      const chip = event.target.closest(".chip");
+    function onFilterClick(event) {
+      const more = event.target.closest("[data-more]");
+      if (more) {
+        showMore = !showMore;
+        buildFilters();
+        return;
+      }
+      const chip = event.target.closest(".chip[data-cat]");
       if (!chip) return;
       activeCategory = chip.dataset.cat;
       buildFilters();
       render(false);
-    });
+    }
+    filtersEl.addEventListener("click", onFilterClick);
+    document.getElementById("filters-more").addEventListener("click", onFilterClick);
 
     searchInput.addEventListener("input", () => {
       searchTerm = searchInput.value.trim().toLowerCase();
@@ -272,14 +274,19 @@ export function startPage() {
           return;
         }
 
-        allProjects = projects;
+        allProjects = projects.map((project) => presentProject(project));
 
         // 支持从详情页点击标签跳转过来时预选该分类（/projects?tag=视觉）。
         const wantTag = new URLSearchParams(window.location.search).get("tag");
         if (wantTag) {
           const present = new Set();
-          allProjects.forEach((project) => projectTags(project).forEach((tag) => present.add(tag)));
-          if (present.has(wantTag)) activeCategory = wantTag;
+          allProjects.forEach((project) => projectTags(project).forEach((tag) => present.add(normTag(tag))));
+          const wanted = canonicalTag(wantTag);
+          if (present.has(normTag(wanted)) || ["视觉", "语音", "AI", "机器人", "嵌入式"].includes(wanted)) {
+            activeCategory = wanted;
+            const parts = partitionFilters(allProjects, projectTags);
+            if (parts.secondary.some((item) => normTag(item.name) === normTag(wanted))) showMore = true;
+          }
         }
 
         buildFilters();

@@ -1,8 +1,10 @@
 <script setup>
 import { onBeforeUnmount, onMounted } from "vue";
 import { startPage } from "./contact.js";
+import SiteHeader from "../components/SiteHeader.vue";
+import SiteFooter from "../components/SiteFooter.vue";
 
-const CONTACT_TITLE = "联系方式 | Heisd.Stark";
+const CONTACT_TITLE = "联系 | Heisd.Stark";
 const CONTACT_DESCRIPTION = "欢迎就机器人与人工智能方向进行交流。可通过邮件或在线留言联系 Heisd.Stark。";
 const previousTitle = document.title;
 const descriptionMeta = document.querySelector('meta[name="description"]');
@@ -24,37 +26,26 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="/">Heisd.Stark</a>
-      <nav class="nav">
-        <a href="/">首页</a>
-        <a href="/projects">项目归档</a>
-        <a href="/forum">论坛</a>
-        <a href="/contact">联系方式</a>
-        <a href="/admin-login">进入后台</a>
-      </nav>
-    </div>
-  </header>
+  <SiteHeader />
 
   <main class="section">
     <div class="section-head">
-      <div class="section-kicker">联系方式</div>
-      <h1>留言</h1>
+      <div class="section-kicker">Contact</div>
+      <h1>联系</h1>
       <p class="section-desc">如希望讨论教育人形机器人、AI 辅助开发，或一项具体的项目合作，请在下方留言。提交后，消息将发送至邮箱，并会尽快回复。</p>
     </div>
 
     <div class="layout">
       <section class="panel">
         <h2>发送消息</h2>
-        <p>带 <strong>*</strong> 的为必填项。邮箱选填以便回复。</p>
+        <p>带 <strong>*</strong> 的为必填项。</p>
         <form id="contact-form" novalidate>
           <div class="field">
             <label for="name">你的称呼 <span style="color:var(--accent-dark)">*</span></label>
             <input id="name" name="name" type="text" maxlength="120" autocomplete="name" required>
           </div>
           <div class="field">
-            <label for="email">你的邮箱 <span class="hint">（选填以便回复）</span></label>
+            <label for="email">你的邮箱 <span class="hint">（选填）</span></label>
             <input id="email" name="email" type="email" maxlength="200" autocomplete="email">
           </div>
           <div class="field">
@@ -76,12 +67,13 @@ onBeforeUnmount(() => {
           </li>
           <li>
             <div class="label">关于</div>
-            <div class="value">机器人控制、计算机视觉与 AI 辅助开发方向的学生与创作者。</div>
+            <div class="value">我是一名做机器人控制、计算机视觉与 AI 辅助开发的学生，用这个站点记录项目和学习。</div>
           </li>
         </ul>
       </aside>
     </div>
   </main>
+  <SiteFooter />
 </template>
 
 <style>

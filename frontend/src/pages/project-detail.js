@@ -1,3 +1,7 @@
+import { presentProject, summaryHtml } from "../lib/project-copy.js";
+import { canonicalizeTags } from "../lib/project-filters.js";
+import { readHeaderOffset } from "../lib/header-offset.js";
+
 export function startPage() {
   const stops = [];
   const docAdd = Document.prototype.addEventListener;
@@ -114,7 +118,7 @@ export function startPage() {
     }
 
     function renderTags(tags) {
-      const list = Array.isArray(tags) ? tags.filter(Boolean) : [];
+      const list = canonicalizeTags(tags);
       if (!list.length) return "";
       return `<div class="tags">${list
         .map((tag) => `<a class="tag" href="/projects?tag=${encodeURIComponent(tag)}">${escapeHtml(tag)}</a>`)
@@ -172,7 +176,7 @@ export function startPage() {
         if (!result.ok) {
           throw new Error(result.status === 404 ? "项目不存在。" : "加载项目失败。");
         }
-        const project = result.data;
+        const project = presentProject(result.data);
         if (!project || typeof project !== "object") {
           throw new Error("服务器返回异常，请稍后重试。");
         }
@@ -196,7 +200,7 @@ export function startPage() {
             <div class="meta">${escapeHtml(project.date || "未设置日期")}</div>
             <h1>${escapeHtml(project.title)}</h1>
             ${renderTags(project.tags)}
-            <div class="summary">${escapeHtml(project.summary)}</div>
+            <div class="summary">${summaryHtml(project.summary)}</div>
             ${renderRepo(project)}
             <div class="content">${project.content}</div>
           </article>
@@ -232,10 +236,11 @@ export function startPage() {
       prevUrl = prev ? `/project/${encodeURIComponent(prev.id)}` : null;
       nextUrl = next ? `/project/${encodeURIComponent(next.id)}` : null;
 
-      const cell = (proj, cls, dir) =>
-        proj
-          ? `<a class="pager-link ${cls}" href="/project/${encodeURIComponent(proj.id)}"><span class="dir">${dir}</span><span class="ptitle">${escapeHtml(proj.title)}</span></a>`
-          : `<span class="pager-empty"></span>`;
+      const cell = (proj, cls, dir) => {
+        if (!proj) return `<span class="pager-empty"></span>`;
+        const view = presentProject(proj);
+        return `<a class="pager-link ${cls}" href="/project/${encodeURIComponent(view.id)}"><span class="dir">${dir}</span><span class="ptitle">${escapeHtml(view.title)}</span></a>`;
+      };
 
       const nav = document.createElement("nav");
       nav.className = "pager";
@@ -281,10 +286,18 @@ export function startPage() {
       progressBar.style.width = `${Math.max(0, Math.min(1, progress)) * 100}%`;
 
       if (headings.length) {
+        const offset = readHeaderOffset();
+        const line = offset + Math.min(168, Math.max(88, window.innerHeight * 0.28));
+        const canScroll = document.documentElement.scrollHeight > window.innerHeight + 8;
+        const atBottom = canScroll && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4;
         let activeId = headings[0].id;
-        for (const heading of headings) {
-          if (heading.getBoundingClientRect().top <= 110) activeId = heading.id;
-          else break;
+        if (atBottom) {
+          activeId = headings[headings.length - 1].id;
+        } else {
+          for (const heading of headings) {
+            if (heading.getBoundingClientRect().top <= line) activeId = heading.id;
+            else break;
+          }
         }
         tocLinks.forEach((link) => link.classList.toggle("active", link.dataset.target === activeId));
       }
@@ -333,7 +346,8 @@ export function startPage() {
         event.preventDefault();
         const target = document.getElementById(link.dataset.target);
         if (target) {
-          target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+          const top = window.scrollY + target.getBoundingClientRect().top - readHeaderOffset() - 16;
+          window.scrollTo({ top: Math.max(0, top), behavior: reduceMotion ? "auto" : "smooth" });
           history.replaceState(null, "", `#${link.dataset.target}`);
         }
         closeDrawer();
