@@ -532,55 +532,137 @@
     body.scrollTop = body.scrollHeight;
   }
 
-  function escapeHtml(value) {
-    return String(value)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+  function mdEl(tag) {
+    return document.createElement(tag);
   }
 
   function safeHref(raw) {
-    const url = String(raw || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').trim();
-    if (!url || /[\s"'<>]/.test(url)) return "";
-    if (/^(https?:\/\/|mailto:)/i.test(url)) return escapeHtml(url);
-    if (url.startsWith("/") && !url.startsWith("//")) return escapeHtml(url);
+    const url = String(raw || "").trim();
+    if (!url || /[\s"'<>\\]/.test(url) || /%5c/i.test(url) || /%2f%2f/i.test(url)) return "";
+    if (/^(https?:\/\/|mailto:)/i.test(url)) return url;
+    if (url.startsWith("/") && url[1] !== "/" && url[1] !== "\\") return url;
     return "";
   }
 
-  function renderInline(text) {
-    const codes = [];
-    let html = escapeHtml(text).replace(/`([^`\n]+)`/g, (_, code) => {
-      codes.push("<code>" + code + "</code>");
-      return "\u0001" + (codes.length - 1) + "\u0001";
-    });
-    html = html.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (match, label, url) => {
-      const href = safeHref(url);
-      if (!href) return match;
-      const external = /^https?:/i.test(href);
-      const attrs = external ? ' target="_blank" rel="noopener noreferrer"' : "";
-      return '<a href="' + href + '"' + attrs + ">" + label + "</a>";
-    });
-    html = html.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
-    html = html.replace(/__([^_\n]+)__/g, "<strong>$1</strong>");
-    html = html.replace(/(^|[\s(（])\*([^*\n]+)\*(?=[\s).,;:!?，。！？、）]|$)/g, "$1<em>$2</em>");
-    html = html.replace(/(^|[\s(（])_([^_\n]+)_(?=[\s).,;:!?，。！？、）]|$)/g, "$1<em>$2</em>");
-    html = html.replace(/\u0001(\d+)\u0001/g, (_, index) => codes[Number(index)] || "");
-    return html.replace(/\n/g, "<br>");
-  }
-
-  function isListLine(line) {
-    return /^[ \t]{0,3}(?:(?:[-*+]|\d+[.)])[ \t]+\S|(?:[-*+])\*\*\S)/.test(line);
-  }
-
-  function listItemText(line) {
-    return line.replace(/^[ \t]{0,3}(?:[-*+]|\d+[.)])[ \t]*/, "");
-  }
-
-  function markdownToHtml(raw) {
-    const lines = String(raw || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
-    const blocks = [];
+  function appendInline(parent, text) {
+    const s = String(text);
     let i = 0;
+    while (i < s.length) {
+      if (s[i] === "`") {
+        const end = s.indexOf("`", i + 1);
+        if (end > i + 1 && !s.slice(i + 1, end).includes("\n")) {
+          parent.appendChild(mdEl("code")).textContent = s.slice(i + 1, end);
+          i = end + 1;
+          continue;
+        }
+      }
+      if (s.startsWith("**", i) || s.startsWith("__", i)) {
+        const marker = s.slice(i, i + 2);
+        const end = s.indexOf(marker, i + 2);
+        if (end > i + 2 && !s.slice(i + 2, end).includes("\n")) {
+          const strong = mdEl("strong");
+          appendInline(strong, s.slice(i + 2, end));
+          parent.appendChild(strong);
+          i = end + 2;
+          continue;
+        }
+      }
+      if (s[i] === "[") {
+        const close = s.indexOf("]", i + 1);
+        if (close > i && s[close + 1] === "(") {
+          const end = s.indexOf(")", close + 2);
+          const dest = end === -1 ? "" : s.slice(close + 2, end);
+          const href = end !== -1 && !/\s/.test(dest) ? safeHref(dest) : "";
+          if (href) {
+            const link = mdEl("a");
+            link.setAttribute("href", href);
+            if (/^https?:/i.test(href)) {
+              link.setAttribute("target", "_blank");
+              link.setAttribute("rel", "noopener noreferrer");
+            }
+            appendInline(link, s.slice(i + 1, close));
+            parent.appendChild(link);
+            i = end + 1;
+            continue;
+          }
+        }
+      }
+      if (s[i] === "*" && s[i + 1] !== "*") {
+        const end = s.indexOf("*", i + 1);
+        if (end > i + 1 && s[end + 1] !== "*" && !s.slice(i + 1, end).includes("\n")) {
+          const em = mdEl("em");
+          appendInline(em, s.slice(i + 1, end));
+          parent.appendChild(em);
+          i = end + 1;
+          continue;
+        }
+      }
+      if (s[i] === "_" && s[i + 1] !== "_" && (i === 0 || /[\s(（]/.test(s[i - 1]))) {
+        const end = s.indexOf("_", i + 1);
+        if (end > i + 1 && s[end + 1] !== "_" && !s.slice(i + 1, end).includes("\n")) {
+          const em = mdEl("em");
+          appendInline(em, s.slice(i + 1, end));
+          parent.appendChild(em);
+          i = end + 1;
+          continue;
+        }
+      }
+      if (s[i] === "\n") {
+        parent.appendChild(mdEl("br"));
+        i += 1;
+        continue;
+      }
+      let j = i + 1;
+      while (j < s.length && !"\n`*[_".includes(s[j])) j += 1;
+      parent.appendChild(document.createTextNode(s.slice(i, j)));
+      i = j;
+    }
+  }
+
+  function parseListLine(line) {
+    const tight = /^([ \t]{0,3})([-*+])(\*\*\S.*)$/.exec(line);
+    if (tight) return { indent: tight[1].length, ordered: false, text: tight[3] };
+    const matched = /^([ \t]*)([-*+]|\d+[.)])([ \t]+)(\S.*)$/.exec(line);
+    if (!matched) return null;
+    const indent = matched[1].replace(/\t/g, "    ").length;
+    if (indent > 12) return null;
+    return { indent, ordered: /^\d/.test(matched[2]), text: matched[4] };
+  }
+
+  function renderList(items) {
+    function build(start) {
+      const base = items[start].indent;
+      const ordered = items[start].ordered;
+      const list = mdEl(ordered ? "ol" : "ul");
+      let index = start;
+      while (index < items.length && items[index].indent === base && items[index].ordered === ordered) {
+        const item = mdEl("li");
+        appendInline(item, items[index].text);
+        index += 1;
+        while (index < items.length && items[index].indent > base) {
+          const nested = build(index);
+          item.appendChild(nested.node);
+          index = nested.next;
+        }
+        list.appendChild(item);
+      }
+      return { node: list, next: index };
+    }
+    const frag = document.createDocumentFragment();
+    let index = 0;
+    while (index < items.length) {
+      const built = build(index);
+      frag.appendChild(built.node);
+      index = built.next;
+    }
+    return frag;
+  }
+
+  function renderMarkdown(raw) {
+    const lines = String(raw || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+    const frag = document.createDocumentFragment();
+    let i = 0;
+    const headingRe = /^(#{1,6})[ \t]+(.+)$/;
     while (i < lines.length) {
       const line = lines[i];
       if (/^[ \t]*```/.test(line)) {
@@ -591,17 +673,22 @@
           i += 1;
         }
         if (i < lines.length) i += 1;
-        blocks.push("<pre><code>" + escapeHtml(buf.join("\n")) + "</code></pre>");
+        const pre = mdEl("pre");
+        const code = mdEl("code");
+        code.textContent = buf.join("\n");
+        pre.appendChild(code);
+        frag.appendChild(pre);
         continue;
       }
       if (!line.trim()) {
         i += 1;
         continue;
       }
-      const heading = /^(#{1,3})[ \t]+(.+)$/.exec(line);
+      const heading = headingRe.exec(line);
       if (heading) {
-        const tag = heading[1].length >= 3 ? "h4" : "h3";
-        blocks.push("<" + tag + ">" + renderInline(heading[2]) + "</" + tag + ">");
+        const node = mdEl(heading[1].length <= 2 ? "h3" : "h4");
+        appendInline(node, heading[2]);
+        frag.appendChild(node);
         i += 1;
         continue;
       }
@@ -611,74 +698,39 @@
           quote.push(lines[i].replace(/^>[ \t]?/, ""));
           i += 1;
         }
-        blocks.push("<blockquote><p>" + renderInline(quote.join("\n")) + "</p></blockquote>");
+        const block = mdEl("blockquote");
+        const para = mdEl("p");
+        appendInline(para, quote.join("\n"));
+        block.appendChild(para);
+        frag.appendChild(block);
         continue;
       }
-      if (isListLine(line)) {
-        const ordered = /^[ \t]*\d+[.)]/.test(line);
+      if (parseListLine(line)) {
         const items = [];
-        while (i < lines.length && isListLine(lines[i])) {
-          items.push("<li>" + renderInline(listItemText(lines[i])) + "</li>");
+        while (i < lines.length && parseListLine(lines[i])) {
+          items.push(parseListLine(lines[i]));
           i += 1;
         }
-        const tag = ordered ? "ol" : "ul";
-        blocks.push("<" + tag + ">" + items.join("") + "</" + tag + ">");
+        frag.appendChild(renderList(items));
         continue;
       }
-      const para = [];
+      const paraLines = [];
       while (
         i < lines.length &&
         lines[i].trim() &&
-        !isListLine(lines[i]) &&
+        !parseListLine(lines[i]) &&
         !/^[ \t]*```/.test(lines[i]) &&
-        !/^(#{1,3})[ \t]+/.test(lines[i]) &&
+        !headingRe.test(lines[i]) &&
         !/^>[ \t]?/.test(lines[i])
       ) {
-        para.push(lines[i]);
+        paraLines.push(lines[i]);
         i += 1;
       }
-      blocks.push("<p>" + renderInline(para.join("\n")) + "</p>");
+      const para = mdEl("p");
+      appendInline(para, paraLines.join("\n"));
+      frag.appendChild(para);
     }
-    return blocks.join("");
-  }
-
-  const MD_TAGS = new Set(["P", "H3", "H4", "STRONG", "EM", "UL", "OL", "LI", "A", "CODE", "PRE", "BR", "BLOCKQUOTE"]);
-
-  function sanitizeMarkdown(root) {
-    const elements = [...root.querySelectorAll("*")];
-    elements.forEach((el) => {
-      if (!MD_TAGS.has(el.tagName)) {
-        el.replaceWith(document.createTextNode(el.textContent || ""));
-        return;
-      }
-      [...el.attributes].forEach((attr) => {
-        const name = attr.name.toLowerCase();
-        if (el.tagName === "A" && (name === "href" || name === "target" || name === "rel")) return;
-        el.removeAttribute(attr.name);
-      });
-      if (el.tagName !== "A") return;
-      const href = el.getAttribute("href") || "";
-      if (!/^(https?:\/\/|mailto:|\/(?!\/))/i.test(href)) {
-        el.removeAttribute("href");
-        return;
-      }
-      if (/^https?:/i.test(href)) {
-        el.setAttribute("target", "_blank");
-        el.setAttribute("rel", "noopener noreferrer");
-      } else {
-        el.removeAttribute("target");
-        el.removeAttribute("rel");
-      }
-    });
-  }
-
-  function renderMarkdown(text) {
-    const host = document.createElement("div");
-    host.innerHTML = markdownToHtml(text);
-    sanitizeMarkdown(host);
-    const frag = document.createDocumentFragment();
-    while (host.firstChild) frag.appendChild(host.firstChild);
-    if (!frag.childNodes.length) frag.appendChild(document.createTextNode(String(text || "")));
+    if (!frag.childNodes.length) frag.appendChild(document.createTextNode(String(raw || "")));
     return frag;
   }
 
