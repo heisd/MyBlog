@@ -4,6 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Heisd.Stark | 个人博客</title>
+  <meta name="description" content="Heisd.Stark 的个人博客：机器人控制、计算机视觉与 AI 实践。当前重点是智元 X2 教育人形机器人。">
+  <link rel="canonical" href="https://myblogbackend-njns.onrender.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Heisd.Stark">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:title" content="Heisd.Stark | 个人博客">
+  <meta property="og:description" content="Heisd.Stark 的个人博客：机器人控制、计算机视觉与 AI 实践。当前重点是智元 X2 教育人形机器人。">
+  <meta property="og:url" content="https://myblogbackend-njns.onrender.com/">
+  <meta property="og:image" content="https://myblogbackend-njns.onrender.com/assets/x2-cover.svg">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <style>
     :root {
       --bg: #f4efe7;
@@ -19,12 +30,20 @@
 
     * { box-sizing: border-box; }
 
+    html, body {
+      height: 100%;
+    }
+
     html {
       scroll-behavior: smooth;
     }
 
     body {
       margin: 0;
+      height: 100dvh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
       font-family: Georgia, "Times New Roman", serif;
       color: var(--ink);
       background:
@@ -34,12 +53,18 @@
     }
 
     .topbar {
-      position: sticky;
-      top: 0;
+      position: relative;
+      flex: none;
       z-index: 20;
-      backdrop-filter: blur(12px);
-      background: rgba(248, 244, 237, 0.78);
-      border-bottom: 1px solid rgba(229, 219, 207, 0.9);
+      background: #f7f3ec;
+      border-bottom: 1px solid rgba(229, 219, 207, 0.95);
+    }
+
+    .page-scroll {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: auto;
+      scroll-behavior: smooth;
     }
 
     .topbar-inner {
@@ -86,7 +111,7 @@
     }
 
     .hero {
-      min-height: calc(100vh - 76px);
+      min-height: calc(100dvh - 88px);
       display: grid;
       grid-template-columns: 1.15fr 0.85fr;
       gap: 32px;
@@ -106,7 +131,7 @@
       margin: 0 0 18px;
       font-size: clamp(3rem, 7vw, 6rem);
       line-height: 0.92;
-      max-width: 7ch;
+      max-width: 7.2ch;
     }
 
     .lead {
@@ -430,6 +455,13 @@
       line-height: 1.05;
     }
 
+    .section .hero-panel-title {
+      margin: 0;
+      font-size: clamp(1.45rem, 2.4vw, 1.85rem);
+      line-height: 1.35;
+      white-space: nowrap;
+    }
+
     .section-desc {
       margin: 0;
       color: var(--muted);
@@ -489,6 +521,34 @@
       gap: 12px;
     }
 
+    a.project-card {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    a.project-card:hover {
+      transform: translateY(-3px);
+    }
+
+    a.project-card:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .project-card-lead {
+      grid-column: 1 / -1;
+    }
+
+    .project-more {
+      color: var(--accent-dark);
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .contact-card a {
+      color: var(--accent-dark);
+    }
+
     .project-tag {
       display: inline-flex;
       width: fit-content;
@@ -502,7 +562,7 @@
 
     .contact-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: minmax(0, 460px);
       gap: 18px;
     }
 
@@ -530,6 +590,11 @@
 
       h1 {
         max-width: none;
+      }
+
+      .section .hero-panel-title {
+        white-space: normal;
+        text-wrap: balance;
       }
     }
 
@@ -584,7 +649,7 @@
         <a href="#projects-show">项目展示</a>
         <a href="#topics">博客主题</a>
         <a href="#contact">联系方式</a>
-        <a href="/welcome">项目归档</a>
+        <a href="/projects">项目归档</a>
         <a href="/forum">论坛</a>
         <a href="/space">我的空间</a>
         <a href="/contact">在线留言</a>
@@ -592,14 +657,15 @@
     </div>
   </header>
 
+  <div class="page-scroll">
   <main id="top">
     <section class="section hero">
       <section>
         <div class="eyebrow">Personal Blog</div>
-        <h1>Heisd. Stark</h1>
-        <p class="lead">一名来自中国的机器人方向学生。我用这个博客记录自己在机器人控制、AI 辅助编程、软件实验和技术成长过程中的思考与实践。这里既是作品展示页，也是持续学习的数字空间。</p>
+        <h1 aria-label="Heisd.Stark">Heisd.<br>Stark</h1>
+        <p class="lead">一名来自中国的机器人方向学生。我用这个博客记录自己在机器人控制、AI 辅助编程、软件实验和技术成长过程中的思考与实践。当前主要在做智元 X2 教育人形机器人。这里既是作品展示页，也是持续学习的数字空间。</p>
         <div class="hero-actions">
-          <a class="button button-primary" href="/welcome">浏览项目</a>
+          <a class="button button-primary" href="/projects">浏览项目</a>
           <a class="button button-secondary" href="/admin-login">进入后台</a>
         </div>
       </section>
@@ -723,7 +789,7 @@
       <div class="section-head">
         <div class="section-kicker">About Me</div>
         <h2>AI、代码与学习一起向前。</h2>
-        <p class="section-desc">我喜欢把 AI 当成Deputy，也喜欢把想法快速做成能运行的东西。我的兴趣交叉在机器人、嵌入式、计算机视觉，以及把复杂事情一步一步做通的过程里。</p>
+        <p class="section-desc">我喜欢把 AI 当成副手，也喜欢把想法快速做成能运行的东西。我的兴趣交叉在机器人、嵌入式、计算机视觉，以及把复杂事情一步一步做通的过程里。</p>
       </div>
       <div class="two-col">
         <div class="panel">
@@ -766,26 +832,35 @@
 
     <section id="projects-show" class="section">
       <div class="section-head">
-        <div class="section-kicker">Project Showing</div>
+        <div class="section-kicker">Projects</div>
         <h2>我正在构建什么。</h2>
-        <p class="section-desc">这些项目代表了我当前最核心的技术方向，也是整个博客内容不断扩展的基础。</p>
+        <p class="section-desc">放在最前面的是智元 X2 教育人形机器人。后面三项是更早的控制、视觉和语音练习，仍然可以打开。</p>
       </div>
       <div class="project-grid">
-        <article class="project-card">
+        <a class="project-card project-card-lead" href="/project/zhiyuan-x2-edu-humanoid" data-project-title="智元 X2 教育人形机器人">
+          <span class="project-tag">当前重点</span>
+          <h3>智元 X2 教育人形机器人</h3>
+          <p>一台用于课堂的人形机器人。电脑上的网页控制台通过 HTTP 连到三块板：SoC0 运动、SoC1 智能体、SoC2 语音。运动和语音已有代码，SoC1 的仓库还是空的。动作在人看着的时候做，并保留急停，不是无人值守的自主导航。</p>
+          <span class="project-more">查看项目 →</span>
+        </a>
+        <a class="project-card" href="/project/micro-ros-robot-control-system" data-project-title="Micro-ROS Robot Control System">
           <span class="project-tag">机器人控制</span>
           <h3>Micro-ROS Robot Control System</h3>
           <p>围绕嵌入式控制器与 ROS 2 通信搭建轻量控制栈，用于运动控制、遥测和边缘协同。</p>
-        </article>
-        <article class="project-card">
+          <span class="project-more">查看项目 →</span>
+        </a>
+        <a class="project-card" href="/project/ai-vision-grasping-system" data-project-title="AI Vision Grasping System">
           <span class="project-tag">视觉抓取</span>
           <h3>AI Vision Grasping System</h3>
           <p>结合 OpenCV 与深度学习抓取管线，实现目标识别、抓取点评估和机械臂拾取。</p>
-        </article>
-        <article class="project-card">
+          <span class="project-more">查看项目 →</span>
+        </a>
+        <a class="project-card" href="/project/voice-controlled-robot-assistant" data-project-title="Voice-Controlled Robot Assistant">
           <span class="project-tag">语音交互</span>
           <h3>Voice-Controlled Robot Assistant</h3>
           <p>将语音命令映射为导航、状态查询和简单任务执行，降低人机交互门槛。</p>
-        </article>
+          <span class="project-more">查看项目 →</span>
+        </a>
       </div>
     </section>
 
@@ -819,12 +894,8 @@
       </div>
       <div class="contact-grid">
         <article class="contact-card">
-          <h3>电话</h3>
-          <p>15138357029</p>
-        </article>
-        <article class="contact-card">
           <h3>邮箱</h3>
-          <p>2284610019@qq.com</p>
+          <p><a href="mailto:2284610019@qq.com">2284610019@qq.com</a></p>
         </article>
       </div>
       <div class="hero-actions">
@@ -834,6 +905,7 @@
   </main>
 
   <div class="footer-note">这是 Heisd.Stark 的个人博客首页，目前已接入线上项目系统、后台登录保护以及视频上传能力。</div>
+  </div>
 
   <script>
     (function () {
@@ -914,6 +986,61 @@
       stage.addEventListener("keydown", function (event) {
         if (event.key === "Enter" || event.key === " ") { event.preventDefault(); speak(); }
       });
+    })();
+
+    // 页头在滚动区域外面，锚点要滚内部容器，避免标题被挡在视口外。
+    (function () {
+      var scroller = document.querySelector(".page-scroll");
+      if (!scroller) return;
+      var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      function scrollToId(id) {
+        var behavior = reduce ? "auto" : "smooth";
+        if (!id || id === "top") {
+          scroller.scrollTo({ top: 0, behavior: behavior });
+          return;
+        }
+        var el = document.getElementById(id);
+        if (!el) return;
+        var top = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - 12;
+        scroller.scrollTo({ top: Math.max(0, top), behavior: behavior });
+      }
+      document.addEventListener("click", function (event) {
+        var link = event.target.closest("a[href^='#']");
+        if (!link) return;
+        var href = link.getAttribute("href");
+        if (!href || href.length < 2) return;
+        event.preventDefault();
+        var id = decodeURIComponent(href.slice(1));
+        scrollToId(id);
+        history.pushState(null, "", "#" + id);
+      });
+      var header = document.querySelector(".topbar");
+      if (header) {
+        header.addEventListener("wheel", function (event) {
+          scroller.scrollTop += event.deltaY;
+        }, { passive: true });
+      }
+      if (location.hash.length > 1) scrollToId(decodeURIComponent(location.hash.slice(1)));
+    })();
+
+    // 若线上项目 id 与种子不同（同标题），把卡片链到实际详情页。
+    (function () {
+      var cards = document.querySelectorAll("[data-project-title]");
+      if (!cards.length) return;
+      var api = (location.hostname === "localhost" || location.hostname === "127.0.0.1")
+        ? location.origin
+        : "https://myblogbackend-njns.onrender.com";
+      fetch(api + "/api/projects")
+        .then(function (response) { return response.ok ? response.json() : null; })
+        .then(function (list) {
+          if (!Array.isArray(list)) return;
+          cards.forEach(function (card) {
+            var title = card.getAttribute("data-project-title");
+            var found = list.find(function (item) { return item && item.title === title && item.id; });
+            if (found) card.setAttribute("href", "/project/" + encodeURIComponent(found.id));
+          });
+        })
+        .catch(function () {});
     })();
   </script>
   <script src="/nav-auth.js" defer></script>

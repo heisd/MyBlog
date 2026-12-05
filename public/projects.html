@@ -4,6 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>项目归档 | Heisd.Stark</title>
+  <meta name="description" content="Heisd.Stark 已发布的机器人与 AI 项目，无需登录即可阅读。当前重点是智元 X2 教育人形机器人。">
+  <link rel="canonical" href="https://myblogbackend-njns.onrender.com/projects">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Heisd.Stark">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:title" content="项目归档 | Heisd.Stark">
+  <meta property="og:description" content="Heisd.Stark 已发布的机器人与 AI 项目，无需登录即可阅读。当前重点是智元 X2 教育人形机器人。">
+  <meta property="og:url" content="https://myblogbackend-njns.onrender.com/projects">
+  <meta property="og:image" content="https://myblogbackend-njns.onrender.com/assets/x2-cover.svg">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <style>
     :root {
       --bg: #f4efe7;
@@ -17,6 +28,7 @@
       --shadow: 0 22px 50px rgba(68, 48, 30, 0.08);
     }
     * { box-sizing: border-box; }
+    html { scroll-padding-top: 92px; }
     body {
       margin: 0;
       font-family: Georgia, "Times New Roman", serif;
@@ -31,8 +43,7 @@
       position: sticky;
       top: 0;
       z-index: 20;
-      backdrop-filter: blur(12px);
-      background: rgba(248, 244, 237, 0.78);
+      background: #f7f3ec;
       border-bottom: 1px solid rgba(229, 219, 207, 0.9);
     }
     .topbar-inner {
@@ -343,7 +354,9 @@
   </main>
 
   <script>
-    const API_BASE = "https://myblogbackend-njns.onrender.com";
+    const API_BASE = (location.hostname === "localhost" || location.hostname === "127.0.0.1")
+      ? location.origin
+      : "https://myblogbackend-njns.onrender.com";
 
     function accessHeaders() {
       const headers = {};
@@ -579,8 +592,7 @@
         );
 
         if (result.status === 401) {
-          window.location.href = "/welcome";
-          return;
+          throw new Error("暂时无法加载公开项目。");
         }
         if (!result.ok) {
           throw new Error("加载项目失败。");
