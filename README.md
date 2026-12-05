@@ -192,8 +192,22 @@ MyBlog/
 - **会员特权**：
   - **站内只读浏览私有仓库源码**：详情页「浏览源码（站内只读）」打开站内文件浏览器，后端用服务端 `GITHUB_TOKEN` 拉取私有仓库的文件树与文件内容（`GET /api/projects/:id/repo/tree`、`/repo/file`，均需会员）。访客**不接触 GitHub、拿不到任何 GitHub 凭证，因此无法 `git clone`**；非会员看到「🔒 仅会员可见」，后端把 `repoUrl` 置空不泄露。
     - 说明：GitHub 没有「能看不能 clone」的协作者权限，所以采用站内只读浏览而非把人加进仓库。`GITHUB_TOKEN` 需对相关私有仓库有 Contents 读权限。
-  - 使用**悬浮 AI 助手**（登录后的阅读页右下角）：`POST /api/assistant/chat`，仅会员/管理员可用。回复里的 Markdown（标题、强调、列表、链接、代码）会在气泡里排成可读格式，用户自己的话仍按纯文本显示。模型走 OpenAI 兼容接口，普通问题用 `LLM_MODEL`（默认 `deepseek-flash`），较难的问题用 `LLM_MODEL_HARD`（默认 `deepseek-v4-pro`），两者共用 `LLM_API_KEY` 和 `LLM_BASE_URL`（生产环境为 `https://api.deepseek.com/v1`）。分流在服务端本地完成，简单对话不会先多打一轮分类请求。带每账号每小时限流。会加载助手的页面：首页、关于（/about）、联系、项目列表与详情、论坛、空间、用户主页、私信、宠物。欢迎/登录、后台、编辑器和 404 不加载；未登录不显示按钮。未配置密钥返回 503；上游 401/403 返回密钥无效或过期的提示（不回传服务商响应正文，日志只记 HTTP 状态）；其他上游错误仍是通用的稍后再试。
-- 后台接口：`GET /api/admin/visitors`（列出用户）、`PATCH /api/admin/visitors/:email`（`{extendMonths}` 授予/续费、邮箱不存在时自动建「待认领」账号 / `{revoke:true}` 取消资格）、`DELETE /api/admin/visitors/:email`（删除账号）。
+  - 使用**悬浮 AI 助手**（登录后的阅读页右下角）：`POST /api/assistant/chat`，仅会员/管理员可用。回复里的 Markdown（标题、强调、列表、链接、代码）会在气泡里排成可读格式，用户自己的话仍按纯文本显示。模型走 OpenAI 兼容接口，普通问题用 `LLM_MODEL`（默认 `deepseek-flash`），较难的问题用 `LLM_MODEL_HARD`（默认 `deepseek-v4-pro`），两者共用 `LLM_API_KEY` 和 `LLM_BASE_URL`（生产环境为 `https://api.deepseek.com/v1`）。分流在服务端本地完成，简单对话不会先多打一轮分类请求。带每账号每小时限流。会加载助手的页面：首页、关于（/about）、联系、项目列表与详情、论坛、空间、用户主页、私信、宠物。欢迎/登录、后台、编辑器和 404 不加载；未登录不显示按钮。未配置密钥返回 503；上游 401/403 返回密钥无效或过期的提示（不回传服务商响应正文，日志只记 HTTP 状态）；其他上游错误仍是通用的稍后再试。对话按登录身份记在 Supabase，面板里可以打开以往对话继续聊，或另起新对话；未执行迁移时聊天仍可用，但不会保存。详见下文「AI 助手的对话记录」。
+- 后台接口：`GET /api/admin/visitors`（列出用户）、`PATCH /api/admin/visitors/:email`（`{extendMonths}` 授予/续费、邮箱不存在时自动建「待认领」账号 / `{revoke:true}` 取消资格）、`DELETE /api/admin/visitors/:email`（删除账号，并删除该邮箱的 AI 对话）。
+
+#### AI 助手的对话记录
+
+会员和管理员的对话保存在 Supabase，换设备或清空浏览器之后还在。助手面板里「历史」列出以往对话，点开可以接着看、接着问；「新对话」另起一则，不会清掉已经保存的记录。
+
+**上线前要在 Supabase SQL Editor 执行** [`data/migration-add-assistant-history.sql`](data/migration-add-assistant-history.sql)。没执行时，`POST /api/assistant/chat` 仍会回答（和以前一样，用这一次请求里的上下文），历史接口返回 `409` / `MIGRATION_REQUIRED`，消息不会落库。
+
+表是 `assistant_conversations` 和 `assistant_messages`。`owner_key` 是访客邮箱，管理员固定为 `__admin__`。已开启并强制 RLS：`anon` 没有权限；带 Supabase Auth JWT 的用户只能读写 `owner_key` 等于自己邮箱的行。管理员的会话对不上任何邮箱，直连数据库读不到。线上接口用 service role，会绕过 RLS，所以服务端每次查询都再按当前登录身份过滤。不是本人的对话 id 返回 404。接口错误和日志都不带消息正文。
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `GET` | `/api/assistant/conversations` | 当前用户的对话列表（标题和时间，不含正文） |
+| `GET` | `/api/assistant/conversations/:id` | 打开一则对话里的消息 |
+| `POST` | `/api/assistant/chat` | 仍仅会员。请求体带 `message`（以及可选的 `conversationId`）时写入该线程，模型只看库里的历史。只带 `messages` 的旧请求保持原来的无状态行为，不写库。 |
 
 #### 支付与开通（人工收款 + 一键开通）
 
