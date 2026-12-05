@@ -4,6 +4,7 @@ const routes = [
   { path: "/", component: () => import("./pages/HomeView.vue"), meta: { authNav: true, assistant: false } },
   { path: "/projects", component: () => import("./pages/ProjectsView.vue"), meta: { authNav: true, assistant: true } },
   { path: "/project/:id", component: () => import("./pages/ProjectDetailView.vue"), meta: { authNav: true, assistant: true } },
+  { path: "/about", component: () => import("./pages/AboutView.vue"), meta: { authNav: true, assistant: false } },
   { path: "/contact", component: () => import("./pages/ContactView.vue"), meta: { authNav: true, assistant: false } },
   { path: "/welcome", component: () => import("./pages/WelcomeView.vue"), meta: { authNav: true, assistant: false } },
   { path: "/forum", component: () => import("./pages/ForumView.vue"), meta: { authNav: true, assistant: true } },

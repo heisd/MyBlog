@@ -1,6 +1,8 @@
 <script setup>
 import { onBeforeUnmount, onMounted } from "vue";
 import { startPage } from "./not-found.js";
+import SiteHeader from "../components/SiteHeader.vue";
+import SiteFooter from "../components/SiteFooter.vue";
 
 let stop = () => {};
 onMounted(() => {
@@ -10,17 +12,7 @@ onBeforeUnmount(() => stop());
 </script>
 
 <template>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="/">Heisd.Stark</a>
-      <nav class="nav">
-        <a href="/">首页</a>
-        <a href="/projects">项目归档</a>
-        <a href="/contact">联系我</a>
-        <a href="/welcome">登录 / 注册</a>
-      </nav>
-    </div>
-  </header>
+  <SiteHeader />
   <main>
     <section class="card">
       <div class="eyebrow">404</div>
@@ -29,10 +21,11 @@ onBeforeUnmount(() => stop());
       <div class="actions">
         <a class="button button-primary" href="/">回到首页</a>
         <a class="button button-secondary" href="/projects">看项目</a>
-        <a class="button button-secondary" href="/contact">给我留言</a>
+        <a class="button button-secondary" href="/contact">联系</a>
       </div>
     </section>
   </main>
+  <SiteFooter />
 </template>
 
 <style>
@@ -50,6 +43,8 @@ onBeforeUnmount(() => stop());
     body {
       margin: 0;
       min-height: 100vh;
+      display: flex;
+      flex-direction: column;
       font-family: Georgia, "Times New Roman", serif;
       color: var(--ink);
       background:
@@ -57,35 +52,14 @@ onBeforeUnmount(() => stop());
         radial-gradient(circle at bottom right, rgba(142,67,23,0.08), transparent 24%),
         linear-gradient(180deg, #f8f4ed 0%, var(--bg) 100%);
     }
-    .topbar {
-      background: #f7f3ec;
-      border-bottom: 1px solid rgba(229, 219, 207, 0.9);
-    }
-    .topbar-inner {
-      max-width: 1160px;
+    main {
+      flex: 1;
+      width: min(720px, 100%);
       margin: 0 auto;
-      padding: 18px 24px;
+      padding: 32px 24px 48px;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 18px;
-      flex-wrap: wrap;
-    }
-    .brand {
-      font-weight: 700;
-      color: var(--accent-dark);
-      text-decoration: none;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      font-size: 0.95rem;
-    }
-    .nav { display: flex; gap: 16px; flex-wrap: wrap; }
-    .nav a { color: var(--muted); text-decoration: none; font-size: 0.96rem; font-weight: 700; }
-    .nav a:hover { color: var(--accent-dark); }
-    main {
-      max-width: 720px;
-      margin: 0 auto;
-      padding: 72px 24px 80px;
+      justify-content: center;
     }
     .card {
       background: var(--paper);
@@ -114,6 +88,10 @@ onBeforeUnmount(() => stop());
       text-decoration: none;
       font-weight: 700;
     }
-    .button-primary { background: #cc6a2d; color: #fff; }
+    .button-primary { background: #9a4516; color: #fff; }
+    .button:focus-visible {
+      outline: 3px solid rgba(204, 106, 45, 0.45);
+      outline-offset: 3px;
+    }
     .button-secondary { background: rgba(255,255,255,0.8); border: 1px solid var(--line); color: var(--ink); }
 </style>

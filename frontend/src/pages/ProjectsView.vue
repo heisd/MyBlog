@@ -1,6 +1,8 @@
 <script setup>
 import { onBeforeUnmount, onMounted } from "vue";
 import { startPage } from "./projects.js";
+import SiteHeader from "../components/SiteHeader.vue";
+import SiteFooter from "../components/SiteFooter.vue";
 
 let stop = () => {};
 onMounted(() => {
@@ -10,18 +12,7 @@ onBeforeUnmount(() => stop());
 </script>
 
 <template>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="/">Heisd.Stark</a>
-      <nav class="nav">
-        <a href="/">首页</a>
-        <a href="/projects">项目归档</a>
-        <a href="/forum">论坛</a>
-        <a href="/contact">联系我</a>
-        <a href="/admin-login">进入后台</a>
-      </nav>
-    </div>
-  </header>
+  <SiteHeader />
 
   <main class="wrap">
     <section class="hero">
@@ -31,20 +22,24 @@ onBeforeUnmount(() => stop());
     </section>
 
     <div class="toolbar" id="toolbar" style="display:none;">
-      <div class="search">
-        <span class="icon">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-          </svg>
-        </span>
-        <input id="search" type="search" placeholder="搜索项目标题或摘要…" autocomplete="off">
+      <div class="search-row">
+        <div class="search">
+          <span class="icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </span>
+          <input id="search" type="search" placeholder="搜索项目标题或摘要…" autocomplete="off">
+        </div>
+        <button type="button" class="chip sort-chip" id="sort-toggle" title="切换时间排序">最新优先</button>
       </div>
       <div class="filters" id="filters"></div>
-      <button type="button" class="chip" id="sort-toggle" title="切换时间排序">最新优先</button>
+      <div class="filters filters-more" id="filters-more" hidden></div>
     </div>
 
     <section id="projects-list" class="list"></section>
   </main>
+  <SiteFooter />
 </template>
 
 <style>
@@ -60,7 +55,7 @@ onBeforeUnmount(() => stop());
       --shadow: 0 22px 50px rgba(68, 48, 30, 0.08);
     }
     * { box-sizing: border-box; }
-    html { scroll-padding-top: 92px; }
+    html { scroll-padding-top: calc(var(--site-header-h, 72px) + 12px); }
     body {
       margin: 0;
       font-family: Georgia, "Times New Roman", serif;
@@ -71,39 +66,6 @@ onBeforeUnmount(() => stop());
         linear-gradient(180deg, #f8f4ed 0%, var(--bg) 100%);
       min-height: 100vh;
     }
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: #f7f3ec;
-      border-bottom: 1px solid rgba(229, 219, 207, 0.9);
-    }
-    .topbar-inner {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 18px 24px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 18px;
-      flex-wrap: wrap;
-    }
-    .brand {
-      font-weight: 700;
-      color: var(--accent-dark);
-      text-decoration: none;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      font-size: 0.95rem;
-    }
-    .nav { display: flex; gap: 16px; flex-wrap: wrap; }
-    .nav a {
-      color: var(--muted);
-      text-decoration: none;
-      font-size: 0.96rem;
-      font-weight: 700;
-    }
-    .nav a:hover { color: var(--accent-dark); }
     .wrap {
       max-width: 1120px;
       margin: 0 auto;
@@ -140,16 +102,21 @@ onBeforeUnmount(() => stop());
 
     .toolbar {
       display: flex;
-      gap: 16px;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 14px;
       margin-bottom: 26px;
+    }
+    .search-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
     }
     .search {
       position: relative;
-      flex: 1 1 260px;
-      max-width: 380px;
+      flex: 1 1 auto;
+      max-width: 520px;
+      min-width: 0;
     }
     .search .icon {
       position: absolute;
@@ -175,6 +142,7 @@ onBeforeUnmount(() => stop());
       box-shadow: 0 0 0 3px rgba(204,106,45,0.14);
     }
     .filters { display: flex; gap: 10px; flex-wrap: wrap; }
+    .filters[hidden] { display: none !important; }
     .chip {
       border: 1px solid var(--line);
       background: var(--paper);
@@ -188,11 +156,15 @@ onBeforeUnmount(() => stop());
       transition: transform 150ms ease, border-color 150ms ease, color 150ms ease, background-color 150ms ease;
     }
     .chip:hover { border-color: var(--accent); color: var(--accent-dark); transform: translateY(-1px); }
+    .chip.active:hover { color: #fff; border-color: #9a4516; }
     .chip.active {
-      background: var(--accent);
+      background: #9a4516;
       color: #fff;
-      border-color: var(--accent);
+      border-color: #9a4516;
     }
+    .chip.more { border-style: dashed; }
+    .filters-more { margin-top: -4px; }
+    .sort-chip { flex: none; }
     .chip-n {
       margin-left: 6px;
       font-size: 0.78rem;
@@ -200,12 +172,13 @@ onBeforeUnmount(() => stop());
     }
 
     .list {
-      columns: 330px;
-      column-gap: 24px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr));
+      gap: 24px;
+      align-items: stretch;
     }
     .card {
-      break-inside: avoid;
-      margin: 0 0 24px;
+      margin: 0;
       display: block;
       width: 100%;
       background: var(--card);
@@ -234,27 +207,35 @@ onBeforeUnmount(() => stop());
     .cover-ph {
       position: absolute;
       inset: 0;
-      display: flex;
+      display: none;
       align-items: center;
       justify-content: center;
       color: rgba(142, 67, 23, 0.45);
       font-size: 2.6rem;
       font-weight: 800;
     }
+    .cover.cover-empty .cover-ph,
+    .cover.cover-fallback .cover-ph { display: flex; }
     .cover img {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
       object-fit: cover;
+      object-position: center;
     }
     .cover img.broken { display: none; }
+    .summary strong { color: var(--ink); font-weight: 700; }
+    .summary code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.9em;
+    }
     .pin-badge {
       position: absolute;
       top: 12px;
       left: 12px;
       z-index: 1;
-      background: var(--accent);
+      background: #9a4516;
       color: #fff;
       font-size: 0.78rem;
       font-weight: 800;
@@ -312,7 +293,7 @@ onBeforeUnmount(() => stop());
       gap: 6px;
       transition: color 150ms ease, gap 150ms ease;
     }
-    .link:hover { color: var(--accent); gap: 12px; }
+    .link:hover { color: var(--accent-dark); text-decoration: underline; gap: 12px; }
     .card-actions {
       display: flex;
       align-items: center;
@@ -332,7 +313,7 @@ onBeforeUnmount(() => stop());
     .repo-mini svg { width: 15px; height: 15px; }
     .repo-mini:hover { color: var(--ink); }
     .repo-mini.locked { color: var(--accent-dark); }
-    .repo-mini.locked:hover { color: var(--accent); text-decoration: underline; }
+    .repo-mini.locked:hover { color: var(--accent-dark); text-decoration: underline; }
     .empty, .error {
       background: var(--paper);
       border: 1px dashed var(--line);

@@ -3,3 +3,44 @@
 #app {
   display: contents;
 }
+
+:root {
+  --accent-dark: #8e4317;
+  --accent-btn: #9a4516;
+}
+
+html {
+  scroll-padding-top: calc(var(--site-header-h, 72px) + 12px);
+}
+
+h1,
+h2,
+h3,
+.toolbar,
+.filters,
+.search-row {
+  scroll-margin-top: calc(var(--site-header-h, 72px) + 12px);
+}
+
+h1,
+h2 {
+  text-wrap: balance;
+}
+
+/* White label type needs a darker fill than #cc6a2d (~3.7:1). #9a4516 is ~6.5:1. */
+.button-primary,
+a.button-primary,
+button.button-primary {
+  background-color: var(--accent-btn) !important;
+  background-image: none !important;
+  animation: none !important;
+  color: #fff !important;
+}
+
+.button-primary:hover,
+.button-primary:focus-visible,
+a.button-primary:hover,
+button.button-primary:hover {
+  background-color: var(--accent-dark) !important;
+  filter: none !important;
+}

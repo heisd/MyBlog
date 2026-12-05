@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" role="img" aria-label="智元 X2 教育人形机器人">
+  <rect width="1600" height="1000" fill="#f4efe7"/>
+  <rect width="18" height="1000" fill="#8e4317"/>
+  <circle cx="1420" cy="160" r="220" fill="#cc6a2d" opacity="0.12"/>
+  <text x="120" y="250" fill="#8e4317" font-family="Georgia, 'Songti SC', 'Noto Serif SC', serif" font-size="32" letter-spacing="8">HEISD.STARK</text>
+  <text x="120" y="430" fill="#1f1f1f" font-family="Georgia, 'Songti SC', 'Noto Serif SC', serif" font-size="128">智元 X2</text>
+  <text x="124" y="520" fill="#6b625b" font-family="Georgia, 'Songti SC', 'Noto Serif SC', serif" font-size="42">教育人形机器人</text>
+  <g font-family="Georgia, 'Songti SC', 'Noto Serif SC', serif" font-size="36">
+    <rect x="120" y="680" width="300" height="96" rx="48" fill="#fffdf8" stroke="#e5dbcf" stroke-width="3"/>
+    <text x="270" y="742" text-anchor="middle" fill="#8e4317">SoC0 运动</text>
+    <rect x="460" y="680" width="360" height="96" rx="48" fill="#fffdf8" stroke="#e5dbcf" stroke-width="3"/>
+    <text x="640" y="742" text-anchor="middle" fill="#1f1f1f">SoC1 智能体</text>
+    <rect x="860" y="680" width="300" height="96" rx="48" fill="#fffdf8" stroke="#e5dbcf" stroke-width="3"/>
+    <text x="1010" y="742" text-anchor="middle" fill="#8e4317">SoC2 语音</text>
+  </g>
+</svg>

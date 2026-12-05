@@ -1,6 +1,13 @@
 <script setup>
 import { onBeforeUnmount, onMounted } from "vue";
 import { startPage } from "./home.js";
+import SiteHeader from "../components/SiteHeader.vue";
+import SiteFooter from "../components/SiteFooter.vue";
+
+const x2Thumb = "/assets/x2-card.svg";
+function hideThumb(event) {
+  event.currentTarget.remove();
+}
 
 let stop = () => {};
 onMounted(() => {
@@ -10,22 +17,7 @@ onBeforeUnmount(() => stop());
 </script>
 
 <template>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="#top">Heisd.Stark</a>
-      <nav class="nav">
-        <a href="#about">关于我</a>
-        <a href="#study">学习方向</a>
-        <a href="#projects-show">项目展示</a>
-        <a href="#topics">博客主题</a>
-        <a href="#contact">联系方式</a>
-        <a href="/projects">项目归档</a>
-        <a href="/forum">论坛</a>
-        <a href="/space">我的空间</a>
-        <a href="/contact">在线留言</a>
-      </nav>
-    </div>
-  </header>
+  <SiteHeader :overlay="false" />
 
   <div class="page-scroll">
   <main id="top">
@@ -36,7 +28,6 @@ onBeforeUnmount(() => stop());
         <p class="lead">一名来自中国的机器人方向学生。我用这个博客记录自己在机器人控制、AI 辅助编程、软件实验和技术成长过程中的思考与实践。当前主要在做智元 X2 教育人形机器人。这里既是作品展示页，也是持续学习的数字空间。</p>
         <div class="hero-actions">
           <a class="button button-primary" href="/projects">浏览项目</a>
-          <a class="button button-secondary" href="/admin-login">进入后台</a>
         </div>
       </section>
       <aside class="hero-panel">
@@ -148,9 +139,9 @@ onBeforeUnmount(() => stop());
         </div>
         <h2 class="hero-panel-title">欢迎来到我的博客</h2>
         <ul>
-          <li>一个以机器人、视觉和 AI 为核心的个人技术主页</li>
-          <li>项目数据由 Supabase 管理，后台支持登录保护</li>
-          <li>项目详情页支持插入视频，后台可上传本地视频文件</li>
+          <li>记录机器人控制、计算机视觉和 AI 辅助开发里的实践</li>
+          <li>公开项目可以直接阅读，当前重点是智元 X2 教育人形机器人</li>
+          <li>欢迎留言交流；登录后可以使用论坛和我的空间</li>
         </ul>
       </aside>
     </section>
@@ -187,15 +178,15 @@ onBeforeUnmount(() => stop());
       <div class="study-grid">
         <article class="topic-card">
           <h3>Micro-ROS 机器人控制</h3>
-          <p>这是我在机器人系统中最核心的一层实践，目标是把上位机 ROS 2 规划系统与底层机械臂执行器真正打通。在实现上，我基于 ESP32 / ESP32-S3、PCA9685 和 micro-ROS 构建底层控制器，通过 WiFi 与 ROS 2 上位机通信，使 MoveIt2 规划出的轨迹能够经过 trajectory_bridge 转换为舵机角度命令，再由 micro-ROS Agent 发送到底层硬件执行。同时，控制器也会把关节状态和执行结果回传给上层，形成完整闭环。这个方向不只是控制电机和舵机，更涉及 WiFi 连接稳定性、Agent 会话恢复、topic 桥接、执行同步以及真实硬件调试，是机器人从仿真走向实体的重要基础</p>
+          <p>把上位机 ROS 2 规划和底层执行接起来。我用 ESP32 / ESP32-S3、PCA9685 和 micro-ROS 做控制器，经 WiFi 与 ROS 2 通信：MoveIt2 的轨迹由 trajectory_bridge 转成舵机角度，再经 micro-ROS Agent 发到硬件，关节状态再回传上层。这一层也要处理 WiFi 是否稳定、Agent 会话恢复、topic 桥接和真机调试。</p>
         </article>
         <article class="topic-card">
           <h3>视觉机器人系统</h3>
-          <p>这个方向主要聚焦于“看到物体，再让机器人真正过去并完成动作”。在系统实现上，我会把摄像头图像输入、YOLO 目标检测、深度信息融合、目标 3D 坐标计算、MoveIt2 轨迹规划以及底盘视觉伺服结合起来，让机械臂和移动底盘共享同一套感知结果。这样机器人不仅能完成目标识别，还能根据环境信息判断目标位置、规划接近路径，并进一步执行抓取、搬运或导航任务，形成一个更完整的视觉机器人系统。</p>
+          <p>先看到物体，再让机器人过去完成动作。摄像头图像、YOLO 检测、深度和目标的 3D 坐标会交给 MoveIt2 和底盘视觉伺服，机械臂与移动底盘共用这套感知，用来接近、抓取、搬运或导航。</p>
         </article>
         <article class="topic-card">
           <h3>语音交互能力</h3>
-          <p>这是我在移动抓取机器人方向中的一个重要扩展模块，目标是让机器人不仅能被手动控制，还能通过自然语言接受任务。在当前方案中，我会先完成麦克风接入、音频采集与 48kHz 立体声到 16kHz 单声道的格式转换，再接入 Whisper 做语音识别，并把识别结果发布到 ROS 2 系统中。后续会结合意图解析和任务调度，把语音命令与视觉抓取、底盘靠近、机械臂执行等流程联动起来，让机器人能够从“听懂一句话”逐步走向“完成一个动作任务</p>
+          <p>让机器人听一句自然语言，再去做任务。当前先接好麦克风，把 48kHz 立体声转成 16kHz 单声道，用 Whisper 识别后发到 ROS 2。后面再把意图解析接到视觉抓取、底盘靠近和机械臂执行，从“听懂一句话”走到“完成一个动作任务”。</p>
         </article>
       </div>
     </section>
@@ -208,27 +199,28 @@ onBeforeUnmount(() => stop());
       </div>
       <div class="project-grid">
         <a class="project-card project-card-lead" href="/project/zhiyuan-x2-edu-humanoid" data-project-title="智元 X2 教育人形机器人">
+          <img class="project-thumb" :src="x2Thumb" alt="" @error="hideThumb">
           <span class="project-tag">当前重点</span>
           <h3>智元 X2 教育人形机器人</h3>
-          <p>一台用于课堂的人形机器人。电脑上的网页控制台通过 HTTP 连到三块板：SoC0 运动、SoC1 智能体、SoC2 语音。运动和语音已有代码，SoC1 的仓库还是空的。动作在人看着的时候做，并保留急停，不是无人值守的自主导航。</p>
+          <p>一台用于课堂的人形机器人。电脑上的网页控制台通过 HTTP 连到三块板：SoC0 运动、SoC1 智能体、SoC2 语音。运动和语音已有代码。动作在人看着的时候做，并保留急停，不是无人值守的自主导航。</p>
           <span class="project-more">查看项目 →</span>
         </a>
-        <a class="project-card" href="/project/micro-ros-robot-control-system" data-project-title="Micro-ROS Robot Control System">
+        <a class="project-card" href="/project/micro-ros-robot-control-system" data-project-title="Micro-ROS 机器人控制系统">
           <span class="project-tag">机器人控制</span>
-          <h3>Micro-ROS Robot Control System</h3>
-          <p>围绕嵌入式控制器与 ROS 2 通信搭建轻量控制栈，用于运动控制、遥测和边缘协同。</p>
+          <h3>Micro-ROS 机器人控制系统</h3>
+          <p>基于 micro-ROS 的轻量控制栈，用来传递运动指令、遥测，并做嵌入式端协同。</p>
           <span class="project-more">查看项目 →</span>
         </a>
-        <a class="project-card" href="/project/ai-vision-grasping-system" data-project-title="AI Vision Grasping System">
+        <a class="project-card" href="/project/ai-vision-grasping-system" data-project-title="AI 视觉抓取系统">
           <span class="project-tag">视觉抓取</span>
-          <h3>AI Vision Grasping System</h3>
-          <p>结合 OpenCV 与深度学习抓取管线，实现目标识别、抓取点评估和机械臂拾取。</p>
+          <h3>AI 视觉抓取系统</h3>
+          <p>结合 OpenCV 与深度学习的抓取流程：识别物体、估计抓取点，并引导机械臂完成可重复的拾取。</p>
           <span class="project-more">查看项目 →</span>
         </a>
-        <a class="project-card" href="/project/voice-controlled-robot-assistant" data-project-title="Voice-Controlled Robot Assistant">
+        <a class="project-card" href="/project/voice-controlled-robot-assistant" data-project-title="语音控制机器人助手">
           <span class="project-tag">语音交互</span>
-          <h3>Voice-Controlled Robot Assistant</h3>
-          <p>将语音命令映射为导航、状态查询和简单任务执行，降低人机交互门槛。</p>
+          <h3>语音控制机器人助手</h3>
+          <p>为服务机器人做的语音命令接口，把说出的意图对应到导航、物体查找和简单任务执行。</p>
           <span class="project-more">查看项目 →</span>
         </a>
       </div>
@@ -259,7 +251,7 @@ onBeforeUnmount(() => stop());
     <section id="contact" class="section">
       <div class="contact-grid">
         <div class="section-head">
-          <div class="section-kicker">联系方式</div>
+          <div class="section-kicker">Contact</div>
           <h2><span class="contact-phrase">欢迎就</span><span class="contact-phrase">机器人</span><span class="contact-phrase">与</span><span class="contact-phrase">人工智能</span><span class="contact-phrase">方向</span><span class="contact-phrase">进行交流。</span></h2>
           <p class="section-desc">如希望讨论教育人形机器人、AI 辅助开发，或一项具体的项目合作，可通过邮件联系，也可以在线留言。</p>
         </div>
@@ -268,13 +260,13 @@ onBeforeUnmount(() => stop());
             <h3>邮箱</h3>
             <p><a href="mailto:2284610019@qq.com">2284610019@qq.com</a></p>
           </article>
-          <a class="button button-primary" href="/contact">在线留言</a>
+          <a class="button button-primary" href="/contact">联系</a>
         </div>
       </div>
     </section>
   </main>
 
-  <div class="footer-note">Heisd.Stark 的个人站点，记录机器人与人工智能方面的项目与学习。</div>
+  <SiteFooter />
   </div>
 </template>
 
@@ -374,7 +366,7 @@ onBeforeUnmount(() => stop());
     }
 
     .hero {
-      min-height: calc(100dvh - 88px);
+      min-height: calc(100dvh - var(--site-bar-h, 64px));
       display: grid;
       grid-template-columns: 1.15fr 0.85fr;
       gap: 32px;
@@ -715,7 +707,8 @@ onBeforeUnmount(() => stop());
     .section h2 {
       margin: 0;
       font-size: clamp(2rem, 4vw, 3.2rem);
-      line-height: 1.05;
+      line-height: 1.12;
+      text-wrap: balance;
     }
 
     .section .hero-panel-title {
@@ -760,8 +753,10 @@ onBeforeUnmount(() => stop());
     }
 
     .topic-card {
-      padding: 22px;
-      min-height: 220px;
+      padding: 24px;
+    }
+    .study-grid .topic-card p {
+      line-height: 1.95;
     }
 
     .topic-card h3,
@@ -800,6 +795,14 @@ onBeforeUnmount(() => stop());
 
     .project-card-lead {
       grid-column: 1 / -1;
+    }
+    .project-thumb {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      object-fit: cover;
+      object-position: center;
+      border-radius: 16px;
+      background: #f0ddc8;
     }
 
     .project-more {
@@ -858,13 +861,7 @@ onBeforeUnmount(() => stop());
       padding: 22px;
     }
 
-    .footer-note {
-      padding: 0 24px 50px;
-      max-width: 1160px;
-      margin: 0 auto;
-      color: var(--muted);
-      font-size: 0.95rem;
-    }
+    .page-scroll { scroll-padding-top: 12px; }
 
     @media (max-width: 980px) {
       .hero,

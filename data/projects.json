@@ -3,7 +3,7 @@
     "id": "zhiyuan-x2-edu-humanoid",
     "title": "智元 X2 教育人形机器人",
     "date": "2026-12-05",
-    "summary": "教育场景下的人形机器人：网页控制台通过 HTTP 连接 SoC0 运动、SoC1 智能体与 SoC2 语音。运动和语音已有代码，SoC1 仓库仍为空；动作在人监督下进行并保留急停，不做无人值守自主导航。",
+    "summary": "教育场景下的人形机器人：网页控制台通过 HTTP 连接 SoC0 运动、SoC1 智能体与 SoC2 语音。运动和语音已有代码。动作在人监督下进行并保留急停，不做无人值守自主导航。",
     "coverImage": "/assets/x2-cover.svg",
     "videoUrl": null,
     "repoUrl": null,
@@ -15,15 +15,15 @@
     ],
     "status": "published",
     "pinned": true,
-    "content": "<p>智元 X2 教育人形机器人是我目前在做的一台教学用人形机器人。整台机器按<strong>一个项目</strong>来记。它用在课堂和有人看着的演示里：人在旁边，用电脑上的控制台发起动作、语音和课堂流程。</p><h2>系统怎么连在一起</h2><p>整机是两端：一边是 PC / 网页控制台，一边是机器人身上的三块板。控制台通过 HTTP 把指令发给机器人。三块板分工如下：</p><ul><li><strong>SoC0</strong>：运动控制</li><li><strong>SoC1</strong>：智能体与交互</li><li><strong>SoC2</strong>：语音</li></ul><p>网页控制台是操作入口，和这三块板配合。</p><h2>SoC0：运动</h2><p>SoC0 负责运动控制。这边已经有运动控制代码，用来把控制台发来的动作做到身体上。</p><h2>SoC1：智能体与交互</h2><p>SoC1 打算承担智能体和交互：理解当前要做的事，再和运动、语音配合。这块对应的代码仓库<strong>目前是空的</strong>，还没有可运行的智能体实现。交互能力还没接上。</p><h2>SoC2：语音</h2><p>SoC2 负责语音，这边已经有语音相关代码。控制台里也有语音页面，用来在课堂上发起和语音有关的操作。语音代码已经在仓库里，SoC1 的智能体仓库仍然是空的，这两件事要分开看。</p><h2>网页控制台</h2><p>控制台是一套 Web 控制平台：本地 Python <code>server.py</code>、多页面 JavaScript 界面，以及用 HBuilderX 做的应用。它通过 HTTP 和机器人通信。页面里已经有课堂、动作、语音、仿真和 SLAM。导航有明确限制，还不是可以放开手的自主导航。</p><h2>教育场景</h2><p>老师或学生在电脑前操作，机器人在旁边做受控的动作、语音演示和课堂流程。仿真页面用来在不上真机时看流程。它是教学和演示工具。</p><h2>安全与边界</h2><p>运动要有人在旁边看着。控制台保留急停（estop），用来马上停掉动作。导航有限制，做不到无人值守地自己走完全程。没有人看着的时候，不应该让它自己执行运动。</p>"
+    "content": "<p>智元 X2 教育人形机器人是我目前在做的一台教学用人形机器人。整台机器按<strong>一个项目</strong>来记。它用在课堂和有人看着的演示里：人在旁边，用电脑上的控制台发起动作、语音和课堂流程。</p><h2>系统怎么连在一起</h2><p>整机是两端：一边是 PC / 网页控制台，一边是机器人身上的三块板。控制台通过 HTTP 把指令发给机器人。三块板分工如下：</p><ul><li><strong>SoC0</strong>：运动控制</li><li><strong>SoC1</strong>：智能体与交互</li><li><strong>SoC2</strong>：语音</li></ul><p>网页控制台是操作入口，和这三块板配合。</p><h2>SoC0：运动</h2><p>SoC0 负责运动控制。这边已经有运动控制代码，用来把控制台发来的动作做到身体上。</p><h2>SoC1：智能体与交互</h2><p>SoC1 打算承担智能体和交互：理解当前要做的事，再和运动、语音配合。这块对应的代码仓库<strong>目前是空的</strong>，还没有可运行的智能体实现。交互能力还没接上。</p><h2>SoC2：语音</h2><p>SoC2 负责语音，这边已经有语音相关代码。控制台里也有语音页面，用来在课堂上发起和语音有关的操作。语音代码已经在仓库里。</p><h2>网页控制台</h2><p>控制台是一套 Web 控制平台：本地 Python <code>server.py</code>、多页面 JavaScript 界面，以及用 HBuilderX 做的应用。它通过 HTTP 和机器人通信。页面里已经有课堂、动作、语音、仿真和 SLAM。导航有明确限制，还不是可以放开手的自主导航。</p><h2>教育场景</h2><p>老师或学生在电脑前操作，机器人在旁边做受控的动作、语音演示和课堂流程。仿真页面用来在不上真机时看流程。它是教学和演示工具。</p><h2>安全与边界</h2><p>运动要有人在旁边看着。控制台保留急停（estop），用来马上停掉动作。导航有限制，做不到无人值守地自己走完全程。没有人看着的时候，不应该让它自己执行运动。</p>"
   },
   {
     "id": "micro-ros-robot-control-system",
-    "title": "Micro-ROS Robot Control System",
+    "title": "Micro-ROS 机器人控制系统",
     "date": "2026-03-20",
-    "summary": "A lightweight robot control stack built on micro-ROS for reliable motion commands, telemetry, and embedded edge coordination.",
+    "summary": "基于 micro-ROS 的轻量控制栈，用来传递运动指令、遥测，并做嵌入式端协同。",
     "coverImage": "https://images.unsplash.com/photo-1581092580497-e0d23cbdf1dc?auto=format&fit=crop&w=1200&q=80",
-    "content": "<p>This project focused on building a compact robot control system around micro-ROS so an embedded controller could communicate cleanly with a higher-level ROS 2 stack.</p><p>I designed the communication layer to publish wheel odometry, IMU readings, and battery telemetry while subscribing to velocity commands from the navigation pipeline. The control loop ran on a microcontroller with deterministic timing, which kept motion smooth even when wireless traffic spiked.</p><h3>Core work</h3><p>Key milestones included tuning PID loops for differential drive motion, defining custom ROS message schemas for diagnostics, and adding watchdog-based safety stops for command loss and motor faults.</p><p>The result was a control system that made it easy to move from simulation to hardware while still keeping the embedded layer observable and maintainable.</p>",
+    "content": "<p>这个项目围绕 micro-ROS 做了一套紧凑的机器人控制系统，让嵌入式控制器能和上层 ROS 2 干净地通信。</p><p>通信层会发布轮式里程计、IMU 读数和电池遥测，并订阅导航管线发来的速度指令。控制回路跑在微控制器上，时序是确定的，无线流量变大时运动仍然平稳。</p><h3>主要工作</h3><p>关键步骤包括：为差速运动调节 PID，定义用于诊断的自定义 ROS 消息，以及在指令丢失和电机故障时用看门狗做安全停止。</p><p>结果是一套便于从仿真迁到硬件的控制系统，嵌入式层仍然可观察、可维护。</p>",
     "tags": [
       "机器人控制",
       "Micro-ROS"
@@ -35,11 +35,11 @@
   },
   {
     "id": "ai-vision-grasping-system",
-    "title": "AI Vision Grasping System",
+    "title": "AI 视觉抓取系统",
     "date": "2026-03-12",
-    "summary": "An OpenCV and deep-learning grasping pipeline that detects objects, estimates pick points, and guides a robotic arm for repeatable pickup tasks.",
+    "summary": "结合 OpenCV 与深度学习的抓取流程：识别物体、估计抓取点，并引导机械臂完成可重复的拾取。",
     "coverImage": "https://images.unsplash.com/photo-1561144257-e32e8efc6c4f?auto=format&fit=crop&w=1200&q=80",
-    "content": "<p>This system combined RGB camera input, OpenCV preprocessing, and a lightweight neural detector to identify graspable objects on a tabletop scene.</p><p>I built the pipeline to segment the workspace, detect object contours, estimate object orientation, and convert image coordinates into robot arm positions through a calibrated camera-to-arm transform.</p><h3>Technical focus</h3><p>The most important improvements came from image normalization, contour filtering, and a grasp ranking strategy that rejected unstable picks near cluttered edges. The arm controller then executed the best candidate grasp with approach, grip, and retreat phases.</p><p>In testing, the system significantly improved first-attempt pick success for small consumer objects under mixed lighting.</p>",
+    "content": "<p>这套系统把 RGB 相机输入、OpenCV 预处理和轻量神经网络检测结合起来，用来识别桌面上可抓取的物体。</p><p>流程会分割工作区、检测物体轮廓、估计朝向，再通过标定过的相机到机械臂变换，把图像坐标换成机械臂位置。</p><h3>技术重点</h3><p>主要改进来自图像归一化、轮廓过滤，以及一套抓取排序：拒绝杂乱边缘附近不稳定的抓取。机械臂控制器再按接近、夹持、撤离执行得分最高的候选。</p><p>测试里，混合光照下的小型日用物体，首次抓取成功率明显提高。</p>",
     "tags": [
       "视觉抓取",
       "计算机视觉"
@@ -51,11 +51,11 @@
   },
   {
     "id": "voice-controlled-robot-assistant",
-    "title": "Voice-Controlled Robot Assistant",
+    "title": "语音控制机器人助手",
     "date": "2026-03-05",
-    "summary": "A voice-command interface for a service robot that maps spoken intents to navigation, object lookup, and simple task execution.",
+    "summary": "为服务机器人做的语音命令接口，把说出的意图对应到导航、物体查找和简单任务执行。",
     "coverImage": "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1200&q=80",
-    "content": "<p>This project explored how to make a mobile robot easier to use by adding a speech-driven command layer on top of its existing navigation and task modules.</p><p>I connected speech-to-text with an intent parser that mapped phrases like \"go to the charging station\" or \"bring the toolbox\" into structured commands. A dispatcher service validated those intents and triggered the right ROS actions for movement, item lookup, or status reporting.</p><h3>What mattered</h3><p>The main engineering work went into handling noisy speech, confirming ambiguous requests, and building fallbacks when the robot could not safely execute a command. I also added spoken feedback so the system felt responsive and transparent to the operator.</p><p>The final assistant was simple, but it proved that natural voice interaction could reduce operator friction for routine service tasks.</p>",
+    "content": "<p>这个项目是在已有的导航和任务模块上加一层语音命令，让移动机器人更好用。</p><p>语音识别接到意图解析，把「去充电站」或「把工具箱带来」这类说法变成结构化命令。分发服务会校验这些意图，再触发对应的 ROS 动作：移动、查找物品或报告状态。</p><h3>关键点</h3><p>主要工作是处理嘈杂语音、确认含糊的请求，以及在机器人不能安全执行时做回退。也加了语音反馈，让操作的人知道系统在做什么。</p><p>最后的助手很简单，但说明自然语言交互可以减少日常服务任务里的操作摩擦。</p>",
     "tags": [
       "语音交互"
     ],

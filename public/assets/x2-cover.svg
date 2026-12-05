@@ -17,7 +17,7 @@
     <text x="570" y="366" text-anchor="middle" fill="#1f1f1f" font-size="22">运动</text>
     <rect x="700" y="300" width="220" height="86" rx="18" fill="#fffdf8" stroke="#8e4317" stroke-width="2" stroke-dasharray="7 6"/>
     <text x="810" y="338" text-anchor="middle" fill="#8e4317" font-size="18">SoC1</text>
-    <text x="810" y="366" text-anchor="middle" fill="#1f1f1f" font-size="22">智能体 · 空</text>
+    <text x="810" y="366" text-anchor="middle" fill="#1f1f1f" font-size="22">智能体</text>
     <rect x="940" y="300" width="180" height="86" rx="18" fill="#fffdf8" stroke="#cc6a2d" stroke-width="2"/>
     <text x="1030" y="338" text-anchor="middle" fill="#8e4317" font-size="18">SoC2</text>
     <text x="1030" y="366" text-anchor="middle" fill="#1f1f1f" font-size="22">语音</text>

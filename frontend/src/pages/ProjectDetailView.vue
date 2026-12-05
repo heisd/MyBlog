@@ -1,6 +1,8 @@
 <script setup>
 import { onBeforeUnmount, onMounted } from "vue";
 import { startPage } from "./project-detail.js";
+import SiteHeader from "../components/SiteHeader.vue";
+import SiteFooter from "../components/SiteFooter.vue";
 
 let stop = () => {};
 onMounted(() => {
@@ -35,23 +37,13 @@ onBeforeUnmount(() => stop());
     </div>
   </div>
 
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="/">Heisd.Stark</a>
-      <nav class="nav">
-        <a href="/">首页</a>
-        <a href="/projects">项目归档</a>
-        <a href="/forum">论坛</a>
-        <a href="/contact">联系我</a>
-        <a href="/admin-login">进入后台</a>
-      </nav>
-    </div>
-  </header>
+  <SiteHeader />
 
   <main class="wrap">
     <a class="back" href="/projects">← 返回项目列表</a>
     <div id="project-root" class="state">正在加载项目...</div>
   </main>
+  <SiteFooter />
 </template>
 
 <style>
@@ -67,7 +59,7 @@ onBeforeUnmount(() => stop());
       --shadow: 0 22px 50px rgba(68, 48, 30, 0.08);
     }
     * { box-sizing: border-box; }
-    html { scroll-padding-top: 92px; }
+    html { scroll-padding-top: calc(var(--site-header-h, 72px) + 12px); }
     body {
       margin: 0;
       font-family: Georgia, "Times New Roman", serif;
@@ -78,55 +70,38 @@ onBeforeUnmount(() => stop());
         linear-gradient(180deg, #f8f4ed 0%, var(--bg) 100%);
       min-height: 100vh;
     }
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: #f7f3ec;
-      border-bottom: 1px solid rgba(229, 219, 207, 0.9);
-    }
-    .topbar-inner {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 18px 24px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 18px;
-      flex-wrap: wrap;
-    }
-    .brand {
-      font-weight: 700;
-      color: var(--accent-dark);
-      text-decoration: none;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      font-size: 0.95rem;
-    }
-    .nav { display: flex; gap: 16px; flex-wrap: wrap; }
-    .nav a {
-      color: var(--muted);
-      text-decoration: none;
-      font-size: 0.96rem;
-      font-weight: 700;
-    }
-    .nav a:hover { color: var(--accent-dark); }
     .wrap {
       max-width: 900px;
       margin: 0 auto;
       padding: 36px 24px 70px;
     }
     .back {
+      position: sticky;
+      top: calc(var(--site-header-h, 72px) + 8px);
+      z-index: 15;
       display: inline-flex;
       align-items: center;
       gap: 8px;
       color: var(--accent-dark);
-      font-weight: 700;
-      text-decoration: none;
+      font-weight: 800;
+      font-size: 1rem;
+      text-decoration: underline;
+      text-underline-offset: 3px;
       margin-bottom: 22px;
+      padding: 6px 12px 6px 0;
+      background: linear-gradient(#f7f3ec, #f7f3ec) padding-box;
       transition: color 160ms ease, transform 160ms ease;
     }
-    .back:hover { color: var(--accent); transform: translateX(-4px); }
+    .back:hover { color: var(--accent-dark); transform: translateX(-4px); }
+    .back:focus-visible {
+      outline: 3px solid rgba(204, 106, 45, 0.45);
+      outline-offset: 3px;
+    }
+    .content h1,
+    .content h2,
+    .content h3 {
+      scroll-margin-top: calc(var(--site-header-h, 72px) + 18px);
+    }
     .cover {
       width: 100%;
       height: min(46vw, 420px);
@@ -412,8 +387,9 @@ onBeforeUnmount(() => stop());
     .pager-empty { display: none; }
     .pager-hint {
       text-align: center;
-      color: var(--muted);
-      font-size: 0.85rem;
+      color: #3f3832;
+      font-size: 0.95rem;
+      font-weight: 700;
       margin-top: 14px;
     }
     .progress-bar {
@@ -429,7 +405,7 @@ onBeforeUnmount(() => stop());
     }
     .toc-panel {
       position: fixed;
-      top: 110px;
+      top: calc(var(--site-header-h, 72px) + 18px);
       left: calc(50% + 470px);
       width: 210px;
       max-height: 72vh;
@@ -479,7 +455,7 @@ onBeforeUnmount(() => stop());
       padding: 12px 18px;
       border-radius: 999px;
       border: none;
-      background: var(--accent);
+      background: #9a4516;
       color: #fff;
       font: inherit;
       font-weight: 700;
