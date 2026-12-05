@@ -14,6 +14,7 @@ function loadScript(src) {
 }
 
 function installPageScripts() {
+  document.documentElement.dataset.assistant = route.meta.assistant ? "on" : "off";
   if (route.meta.authNav) loadScript("/nav-auth.js");
   if (route.meta.assistant) loadScript("/assistant.js");
 }
