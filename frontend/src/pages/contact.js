@@ -141,14 +141,14 @@ export function startPage() {
           const base = escapeHtml(data.message || "留言发送失败，请稍后重试。");
           showStatus(
             "error",
-            `${base} 你也可以 <a href="${fallback}">点此用邮件直接发送给我</a>。`
+            `${base} 也可<a href="${fallback}">点此通过邮件发送</a>。`
           );
         }
       } catch (error) {
         const fallback = buildMailtoFallback(name, email, message);
         showStatus(
           "error",
-          `网络异常，留言暂时无法发送。你可以 <a href="${fallback}">点此用邮件直接发送给我</a>。`
+          `网络异常，留言暂时无法发送。也可<a href="${fallback}">点此通过邮件发送</a>。`
         );
       } finally {
         submitBtn.disabled = false;
