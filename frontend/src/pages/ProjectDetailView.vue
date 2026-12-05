@@ -30,8 +30,16 @@ onBeforeUnmount(() => stop());
           <div class="cv-files" id="cv-files"></div>
         </div>
         <div class="cv-content">
-          <div class="cv-path" id="cv-path">← 从左侧选择一个文件查看</div>
+          <div class="cv-pathbar">
+            <div class="cv-path" id="cv-path">← 从左侧选择一个文件查看</div>
+            <div class="cv-modes" id="cv-modes" role="group" aria-label="查看方式" hidden>
+              <button type="button" class="cv-mode active" id="cv-mode-rich" data-cv-mode="rich" aria-pressed="true">阅读</button>
+              <button type="button" class="cv-mode" id="cv-mode-source" data-cv-mode="source" aria-pressed="false">源码</button>
+            </div>
+          </div>
           <pre class="cv-code" id="cv-code"></pre>
+          <article class="cv-read content" id="cv-read" hidden></article>
+          <iframe class="cv-preview" id="cv-preview" hidden title="HTML 预览" sandbox="allow-scripts allow-forms allow-popups allow-modals" referrerpolicy="no-referrer"></iframe>
         </div>
       </div>
     </div>
@@ -232,13 +240,40 @@ onBeforeUnmount(() => stop());
     .cv-children { display: none; }
     .cv-children.open { display: block; }
     .cv-empty { color: var(--muted); padding: 12px 14px; font-size: .85rem; }
-    .cv-content { display: flex; flex-direction: column; min-height: 0; }
-    .cv-path { padding: 10px 16px; border-bottom: 1px solid var(--line); color: var(--muted); font-family: "SFMono-Regular", Consolas, monospace; font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .cv-code { flex: 1; margin: 0; overflow: auto; padding: 16px; background: #2b2722; color: #f4efe7; font-family: "SFMono-Regular", Consolas, monospace; font-size: .86rem; line-height: 1.6; white-space: pre; }
+    .cv-content { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+    .cv-pathbar {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      min-width: 0;
+      border-bottom: 1px solid var(--line); background: #fffdf8;
+    }
+    .cv-path { flex: 1; min-width: 0; padding: 10px 16px; color: var(--muted); font-family: "SFMono-Regular", Consolas, monospace; font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cv-modes {
+      display: flex; flex: none; margin: 0 10px 0 auto; padding: 2px;
+      border: 1px solid var(--line); border-radius: 999px; background: #fffefb;
+    }
+    .cv-modes[hidden] { display: none !important; }
+    .cv-mode {
+      border: none; background: transparent; color: var(--muted); cursor: pointer;
+      font-family: Georgia, "Times New Roman", serif; font-size: .78rem; font-weight: 700;
+      letter-spacing: .02em; padding: 4px 12px; border-radius: 999px;
+    }
+    .cv-mode:hover { color: var(--accent-dark); }
+    .cv-mode.active { background: rgba(204,106,45,.16); color: var(--accent-dark); }
+    .cv-mode:focus-visible { outline: 2px solid rgba(204,106,45,.55); outline-offset: 1px; }
+    .cv-code, .cv-read, .cv-preview { flex: 1; min-height: 0; }
+    .cv-code[hidden], .cv-read[hidden], .cv-preview[hidden] { display: none !important; }
+    .cv-code { margin: 0; overflow: auto; padding: 16px; background: #2b2722; color: #f4efe7; font-family: "SFMono-Regular", Consolas, monospace; font-size: .86rem; line-height: 1.6; white-space: pre; }
+    .cv-read { overflow: auto; margin: 0; padding: 22px 26px 36px; background: #fffdf8; }
+    .cv-read h1 { font-size: 1.7rem; line-height: 1.25; margin: 0 0 14px; }
+    .cv-read h2 { font-size: 1.35rem; }
+    .cv-read h3 { font-size: 1.15rem; }
+    .cv-preview { width: 100%; border: 0; background: #fff; }
     .cv-loading { color: var(--muted); padding: 16px; font-size: .9rem; }
     @media (max-width: 720px) {
       .cv-main { grid-template-columns: 1fr; grid-template-rows: 38% 62%; }
       .cv-side { border-right: none; border-bottom: 1px solid var(--line); }
+      .cv-path { flex: 1 1 100%; padding-bottom: 2px; }
+      .cv-modes { margin: 0 12px 8px auto; }
     }
     @media (prefers-reduced-motion: reduce) {
       .repo-link { transition: none; }
