@@ -6,6 +6,7 @@ const crypto = require("crypto");
 const dns = require("dns");
 const multer = require("multer");
 const { createClient } = require("@supabase/supabase-js");
+const { registerRepoPreviewRoutes } = require("./lib/repo-preview");
 
 // Render 容器没有 IPv6 出网能力，而 smtp.qq.com 等主机会解析到 IPv6 地址，
 // 导致连接报 ENETUNREACH。强制 DNS 优先返回 IPv4，避免走 IPv6。
@@ -729,6 +730,106 @@ async function githubApi(path, { raw = false } = {}) {
 }
 
 const repoTreeCache = new Map();
+const previewByteCache = new Map();
+const previewRepoCache = new Map();
+const previewBranchCache = new Map();
+const PREVIEW_BYTE_CACHE_TTL_MS = 60 * 1000;
+const PREVIEW_BYTE_CACHE_MAX = 40;
+const PREVIEW_MAX_BYTES = 5 * 1024 * 1024;
+
+function rememberPreviewBytes(key, bytes) {
+  if (!bytes || bytes.length > 512 * 1024) return;
+  previewByteCache.delete(key);
+  previewByteCache.set(key, { bytes, expires: Date.now() + PREVIEW_BYTE_CACHE_TTL_MS });
+  while (previewByteCache.size > PREVIEW_BYTE_CACHE_MAX) {
+    const oldest = previewByteCache.keys().next().value;
+    previewByteCache.delete(oldest);
+  }
+}
+
+async function previewProjectRepo(projectId) {
+  const hit = previewRepoCache.get(projectId);
+  if (hit && hit.expires > Date.now()) return hit.repo;
+  const repo = await getProjectRepo(projectId);
+  previewRepoCache.set(projectId, { repo, expires: Date.now() + 5 * 60 * 1000 });
+  return repo;
+}
+
+async function previewDefaultBranch(repo) {
+  const key = `${repo.owner}/${repo.repo}`;
+  const treeHit = repoTreeCache.get(key);
+  if (treeHit && treeHit.expires > Date.now() && treeHit.value && treeHit.value.branch) {
+    return treeHit.value.branch;
+  }
+  const hit = previewBranchCache.get(key);
+  if (hit && hit.expires > Date.now()) return hit.branch;
+  const metaResp = await githubApi(`/repos/${repo.owner}/${repo.repo}`);
+  if (!metaResp.ok) throw new Error(`repo meta ${metaResp.status}`);
+  const meta = await metaResp.json();
+  const branch = meta.default_branch || "main";
+  previewBranchCache.set(key, { branch, expires: Date.now() + 5 * 60 * 1000 });
+  return branch;
+}
+
+async function downloadRepoBlob(repo, branch, filePath) {
+  const treeResp = await githubApi(
+    `/repos/${repo.owner}/${repo.repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`
+  );
+  if (!treeResp.ok) throw new Error(`tree ${treeResp.status}`);
+  const tree = await treeResp.json();
+  const entry = (tree.tree || []).find((item) => item && item.path === filePath && item.type === "blob");
+  if (!entry || !entry.sha) return null;
+  if (entry.size > PREVIEW_MAX_BYTES) {
+    const error = new Error("too large");
+    error.code = "TOO_LARGE";
+    throw error;
+  }
+  const blobResp = await githubApi(`/repos/${repo.owner}/${repo.repo}/git/blobs/${entry.sha}`, { raw: true });
+  if (!blobResp.ok) throw new Error(`blob ${blobResp.status}`);
+  return Buffer.from(await blobResp.arrayBuffer());
+}
+
+async function downloadRepoFile(repo, branch, filePath) {
+  const encoded = filePath.split("/").map(encodeURIComponent).join("/");
+  const resp = await githubApi(
+    `/repos/${repo.owner}/${repo.repo}/contents/${encoded}?ref=${encodeURIComponent(branch)}`,
+    { raw: true }
+  );
+  if (resp.status === 404) return null;
+  const buf = Buffer.from(await resp.arrayBuffer());
+  if (!resp.ok) {
+    const errText = buf.toString("utf8");
+    if ((resp.status === 403 || resp.status === 400) && /too large|blobs up to 1 MB/i.test(errText)) {
+      return downloadRepoBlob(repo, branch, filePath);
+    }
+    throw new Error(`github contents ${resp.status}`);
+  }
+  const ctype = resp.headers.get("content-type") || "";
+  if (ctype.includes("json")) {
+    const errText = buf.toString("utf8");
+    if (/too large|blobs up to 1 MB/i.test(errText)) return downloadRepoBlob(repo, branch, filePath);
+    if (errText.trim().startsWith("[")) return null;
+  }
+  if (buf.length > PREVIEW_MAX_BYTES) {
+    const error = new Error("too large");
+    error.code = "TOO_LARGE";
+    throw error;
+  }
+  return buf;
+}
+
+async function fetchRepoFileBytes(projectId, filePath) {
+  const repo = await previewProjectRepo(projectId);
+  if (!repo) return null;
+  const branch = await previewDefaultBranch(repo);
+  const key = `${repo.owner}/${repo.repo}@${branch}:${filePath}`;
+  const cached = previewByteCache.get(key);
+  if (cached && cached.expires > Date.now()) return { bytes: cached.bytes };
+  const bytes = await downloadRepoFile(repo, branch, filePath);
+  if (!bytes) return null;
+  rememberPreviewBytes(key, bytes);
+  return { bytes };
+}
 
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_ATTEMPTS = 10;
@@ -2166,6 +2267,14 @@ app.get("/api/projects/:id/repo/file", requireMember, async (req, res) => {
     console.error("repo file failed:", error.message);
     return res.status(502).json({ message: "读取文件失败，请稍后再试。" });
   }
+});
+
+// HTML 预览用的仓库文件代理。票据只能读本项目仓库，不能代替会员会话。
+registerRepoPreviewRoutes(app, {
+  requireMember,
+  githubConfigured: () => Boolean(GITHUB_TOKEN),
+  resolveRepo: previewProjectRepo,
+  fetchFile: fetchRepoFileBytes,
 });
 
 // 公开列表：匿名可读。仅返回已发布项目，置顶优先，再按日期倒序。

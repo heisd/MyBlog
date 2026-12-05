@@ -1,6 +1,8 @@
 import { presentProject, summaryHtml } from "../lib/project-copy.js";
 import { canonicalizeTags } from "../lib/project-filters.js";
 import { readHeaderOffset } from "../lib/header-offset.js";
+import "../lib/md-html.js";
+import { sanitizeMarkdownHtml, viewKindForPath } from "../lib/code-view.js";
 
 export function startPage() {
   const stops = [];
@@ -373,14 +375,35 @@ export function startPage() {
     let cvTreeRoot = null;
     let cvTreeLoaded = false;
     let cvActivePath = null;
+    let cvLoadedPath = "";
+    let cvKind = "source";
+    let cvMode = "source";
+    let cvRaw = "";
+    let cvNotice = "";
+    let cvLoading = false;
+    let cvSeq = 0;
+    let cvPreviewSession = null;
     const cvOverlay = document.getElementById("cv-overlay");
     const cvFilesEl = document.getElementById("cv-files");
     const cvFilterEl = document.getElementById("cv-filter");
     const cvCodeEl = document.getElementById("cv-code");
+    const cvReadEl = document.getElementById("cv-read");
+    const cvPreviewEl = document.getElementById("cv-preview");
+    const cvModesEl = document.getElementById("cv-modes");
     const cvPathEl = document.getElementById("cv-path");
     const cvTitleEl = document.getElementById("cv-title");
 
-    function cvClose() { cvOverlay.classList.remove("open"); }
+    function cvStopPreview() {
+      if (!cvPreviewEl) return;
+      const src = cvPreviewEl.getAttribute("src");
+      if (src && src !== "about:blank") cvPreviewEl.src = "about:blank";
+      delete cvPreviewEl.dataset.cvSrc;
+    }
+
+    function cvClose() {
+      cvOverlay.classList.remove("open");
+      cvStopPreview();
+    }
 
     // 由扁平的路径列表构建文件树
     function buildCvTree(entries) {
@@ -476,7 +499,9 @@ export function startPage() {
         json: "json", xml: "xml", html: "xml", htm: "xml", svg: "xml", vue: "xml",
         css: "css", scss: "scss", sass: "scss", less: "less",
         yml: "yaml", yaml: "yaml", toml: "ini", ini: "ini", cfg: "ini", conf: "ini",
-        md: "markdown", markdown: "markdown", sql: "sql", lua: "lua", r: "r",
+        md: "markdown", markdown: "markdown", mdown: "markdown", mkd: "markdown",
+        mkdn: "markdown", mdwn: "markdown", mdtext: "markdown",
+        sql: "sql", lua: "lua", r: "r",
         pl: "perl", pm: "perl", diff: "diff", patch: "diff",
       };
       return map[ext] || "";
@@ -501,9 +526,220 @@ export function startPage() {
       cvCodeEl.scrollTop = 0;
     }
 
+    function cvRenderSource() {
+      if (cvNotice) {
+        cvCodeEl.textContent = cvNotice;
+        cvCodeEl.scrollTop = 0;
+        return;
+      }
+      cvShowCode(cvRaw, cvLoadedPath);
+    }
+
+    function cvSyncChrome() {
+      const rich = cvMode === "rich" && (cvKind === "markdown" || cvKind === "html");
+      if (cvModesEl) cvModesEl.hidden = !(cvKind === "markdown" || cvKind === "html");
+      cvCodeEl.hidden = rich;
+      if (cvReadEl) cvReadEl.hidden = !(rich && cvKind === "markdown");
+      if (cvPreviewEl) cvPreviewEl.hidden = !(rich && cvKind === "html");
+      const richBtn = document.getElementById("cv-mode-rich");
+      const sourceBtn = document.getElementById("cv-mode-source");
+      if (richBtn) {
+        richBtn.textContent = cvKind === "html" ? "预览" : "阅读";
+        richBtn.classList.toggle("active", cvMode === "rich");
+        richBtn.setAttribute("aria-pressed", cvMode === "rich" ? "true" : "false");
+      }
+      if (sourceBtn) {
+        sourceBtn.classList.toggle("active", cvMode === "source");
+        sourceBtn.setAttribute("aria-pressed", cvMode === "source" ? "true" : "false");
+      }
+      if (cvPreviewEl && cvPreviewEl.hidden) cvStopPreview();
+    }
+
+    function previewFileUrl(ticket, filePath) {
+      const encoded = String(filePath).split("/").map((part) => encodeURIComponent(part)).join("/");
+      return `${API_BASE}/api/projects/${encodeURIComponent(currentProjectId)}/repo/preview/${ticket}/${encoded}`;
+    }
+
+    async function ensurePreviewSession(force) {
+      const now = Date.now();
+      if (
+        !force
+        && cvPreviewSession
+        && cvPreviewSession.projectId === currentProjectId
+        && cvPreviewSession.expiresAt - now > 20000
+      ) {
+        return cvPreviewSession.ticket;
+      }
+      const res = await fetch(
+        `${API_BASE}/api/projects/${encodeURIComponent(currentProjectId)}/repo/preview-session`,
+        { method: "POST", headers: accessHeaders() }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        window.location.href = "/welcome";
+        throw new Error("auth");
+      }
+      if (!res.ok || !data.ticket) throw new Error(data.message || "preview");
+      cvPreviewSession = {
+        ticket: data.ticket,
+        projectId: currentProjectId,
+        expiresAt: Date.now() + (Number(data.expiresIn) || 600) * 1000,
+      };
+      return data.ticket;
+    }
+
+    async function cvHydrateReadImages(seq) {
+      const images = [...cvReadEl.querySelectorAll("img[data-cv-src]")];
+      if (!images.length) return;
+      let ticket = "";
+      try {
+        ticket = await ensurePreviewSession(false);
+      } catch (error) {
+        if (error && error.message === "auth") return;
+        return;
+      }
+      if (seq !== cvSeq) return;
+      images.forEach((img) => {
+        const path = img.getAttribute("data-cv-src");
+        if (path) img.src = previewFileUrl(ticket, path);
+      });
+    }
+
+    // 标识符里的下划线（charuco_detect_node）不是斜体。先占位，避免阅读渲染把它们吃掉。
+    function cvMarkdownForReading(markdown) {
+      return String(markdown || "").replace(/(\w)_(\w)/g, "$1\uE000$2");
+    }
+
+    function cvRestoreWordUnderscores(html) {
+      return String(html || "").replace(/\uE000/g, "_");
+    }
+
+    async function cvShowRead(seq) {
+      const render = window.MDHTML && typeof window.MDHTML.mdToHtml === "function"
+        ? window.MDHTML.mdToHtml
+        : null;
+      if (!render) {
+        cvMode = "source";
+        cvRenderSource();
+        return;
+      }
+      if (!cvRaw) {
+        cvReadEl.innerHTML = "<p>（空文件）</p>";
+        return;
+      }
+      const html = cvRestoreWordUnderscores(
+        sanitizeMarkdownHtml(render(cvMarkdownForReading(cvRaw)), cvLoadedPath)
+      );
+      if (seq !== cvSeq) return;
+      cvReadEl.innerHTML = html || "<p>（空文件）</p>";
+      if (window.hljs) {
+        cvReadEl.querySelectorAll("pre code").forEach((block) => {
+          try { window.hljs.highlightElement(block); } catch { /* 保持纯文本 */ }
+        });
+      }
+      renderMath(cvReadEl);
+      await cvHydrateReadImages(seq);
+    }
+
+    async function cvShowPreview(seq) {
+      try {
+        const ticket = await ensurePreviewSession(false);
+        if (seq !== cvSeq) return;
+        const url = previewFileUrl(ticket, cvLoadedPath);
+        if (cvPreviewEl.dataset.cvSrc !== url) {
+          cvPreviewEl.dataset.cvSrc = url;
+          cvPreviewEl.src = url;
+        }
+      } catch (error) {
+        if (seq !== cvSeq) return;
+        if (error && error.message === "auth") return;
+        if (!cvRaw) cvNotice = cvNotice || "预览暂时打不开，可切换到源码查看。";
+        cvMode = "source";
+        cvRenderSource();
+      }
+    }
+
+    function cvMarkActive(path) {
+      cvActivePath = path;
+      cvFilesEl.querySelectorAll(".cv-file").forEach((button) => {
+        button.classList.toggle("active", button.dataset.path === path);
+      });
+    }
+
+    async function cvLoadFile(path) {
+      const seq = ++cvSeq;
+      cvLoading = true;
+      cvMarkActive(path);
+      cvLoadedPath = path;
+      cvPathEl.textContent = path;
+      cvRaw = "";
+      cvNotice = "";
+      cvKind = "source";
+      cvMode = "source";
+      cvCodeEl.hidden = false;
+      cvCodeEl.textContent = "加载中…";
+      cvSyncChrome();
+      try {
+        const res = await fetch(
+          `${API_BASE}/api/projects/${encodeURIComponent(currentProjectId)}/repo/file?path=${encodeURIComponent(path)}`,
+          { headers: accessHeaders() }
+        );
+        const data = await res.json().catch(() => ({}));
+        if (seq !== cvSeq) return;
+        if (res.status === 401) { window.location.href = "/welcome"; return; }
+        if (!res.ok) {
+          cvNotice = data.message || "读取失败";
+          cvRenderSource();
+          cvSyncChrome();
+          return;
+        }
+        if (data.binary) {
+          cvNotice = "（二进制文件，无法预览）";
+          cvRenderSource();
+          cvSyncChrome();
+          return;
+        }
+        const kind = viewKindForPath(path);
+        if (data.tooLarge && kind !== "html") {
+          cvNotice = `（文件过大，约 ${Math.round((data.size || 0) / 1024)} KB，未显示）`;
+          cvRenderSource();
+          cvSyncChrome();
+          return;
+        }
+        cvKind = kind;
+        cvRaw = data.content || "";
+        cvMode = kind === "source" ? "source" : "rich";
+        if (data.tooLarge && kind === "html") {
+          cvNotice = `（文件过大，约 ${Math.round((data.size || 0) / 1024)} KB，源码未载入）`;
+          cvRaw = "";
+          cvMode = "rich";
+        }
+        if (cvMode === "source") cvRenderSource();
+        else if (kind === "markdown") await cvShowRead(seq);
+        else if (kind === "html") await cvShowPreview(seq);
+        if (seq !== cvSeq) return;
+        cvSyncChrome();
+      } catch {
+        if (seq !== cvSeq) return;
+        cvNotice = "网络异常，请稍后再试。";
+        cvKind = "source";
+        cvMode = "source";
+        cvRenderSource();
+        cvSyncChrome();
+      } finally {
+        if (seq === cvSeq) cvLoading = false;
+      }
+    }
+
     async function openCodeViewer(id) {
       cvOverlay.classList.add("open");
-      if (cvTreeLoaded) return;
+      if (cvTreeLoaded) {
+        if (cvKind === "html" && cvMode === "rich" && cvLoadedPath && !cvLoading) {
+          await cvShowPreview(cvSeq);
+          cvSyncChrome();
+        }
+        return;
+      }
       cvFilesEl.innerHTML = "<div class='cv-loading'>正在加载文件树…</div>";
       try {
         const res = await fetch(`${API_BASE}/api/projects/${encodeURIComponent(id)}/repo/tree`, { headers: accessHeaders() });
@@ -521,7 +757,7 @@ export function startPage() {
     }
 
     cvFilterEl.addEventListener("input", () => renderCvFileList(cvFilterEl.value.trim()));
-    cvFilesEl.addEventListener("click", async (event) => {
+    cvFilesEl.addEventListener("click", (event) => {
       const dirRow = event.target.closest(".cv-dir");
       if (dirRow && cvFilesEl.contains(dirRow)) {
         dirRow.classList.toggle("open");
@@ -531,27 +767,32 @@ export function startPage() {
       }
       const btn = event.target.closest(".cv-file");
       if (!btn) return;
-      cvFilesEl.querySelectorAll(".cv-file.active").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      const path = btn.dataset.path;
-      cvActivePath = path;
-      cvPathEl.textContent = path;
-      cvCodeEl.textContent = "加载中…";
-      try {
-        const res = await fetch(
-          `${API_BASE}/api/projects/${encodeURIComponent(currentProjectId)}/repo/file?path=${encodeURIComponent(path)}`,
-          { headers: accessHeaders() }
-        );
-        const data = await res.json().catch(() => ({}));
-        if (res.status === 401) { window.location.href = "/welcome"; return; }
-        if (!res.ok) { cvCodeEl.textContent = data.message || "读取失败"; return; }
-        if (data.tooLarge) { cvCodeEl.textContent = `（文件过大，约 ${Math.round((data.size || 0) / 1024)} KB，未显示）`; return; }
-        if (data.binary) { cvCodeEl.textContent = "（二进制文件，无法预览）"; return; }
-        cvShowCode(data.content, path);
-      } catch {
-        cvCodeEl.textContent = "网络异常，请稍后再试。";
-      }
+      cvLoadFile(btn.dataset.path);
     });
+    if (cvModesEl) {
+      cvModesEl.addEventListener("click", async (event) => {
+        const button = event.target.closest("[data-cv-mode]");
+        if (!button || cvLoading || !cvLoadedPath) return;
+        const next = button.dataset.cvMode === "rich" ? "rich" : "source";
+        if (next === cvMode || (next === "rich" && cvKind === "source")) return;
+        cvMode = next;
+        const seq = cvSeq;
+        if (cvMode === "source") cvRenderSource();
+        else if (cvKind === "markdown") await cvShowRead(seq);
+        else if (cvKind === "html") await cvShowPreview(seq);
+        if (seq !== cvSeq) return;
+        cvSyncChrome();
+      });
+    }
+    if (cvReadEl) {
+      cvReadEl.addEventListener("click", (event) => {
+        const link = event.target.closest("a[data-cv-path]");
+        if (!link || !cvReadEl.contains(link)) return;
+        event.preventDefault();
+        const path = link.getAttribute("data-cv-path");
+        if (path) cvLoadFile(path);
+      });
+    }
     document.getElementById("cv-close").addEventListener("click", cvClose);
     cvOverlay.addEventListener("click", (event) => { if (event.target === cvOverlay) cvClose(); });
 
