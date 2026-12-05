@@ -1984,8 +1984,11 @@ app.post("/api/assistant/chat", requireVisitor, async (req, res) => {
   if (!allowed) {
     return res.status(403).json({ message: "AI 助手为会员专享功能。", code: "MEMBER_ONLY" });
   }
-  if (!LLM_API_KEY) {
-    return res.status(503).json({ message: "AI 助手尚未配置。" });
+  if (!String(LLM_API_KEY || "").trim()) {
+    return res.status(503).json({
+      message: "AI 助手尚未配置，请在服务器环境变量中设置有效的 LLM_API_KEY。",
+      code: "LLM_UNCONFIGURED",
+    });
   }
 
   const key = req.visitor ? req.visitor.email : "admin";
@@ -2018,15 +2021,29 @@ app.post("/api/assistant/chat", requireVisitor, async (req, res) => {
       signal: controller.signal,
     }).finally(() => clearTimeout(timer));
     if (!resp.ok) {
-      let detail = "";
-      try { detail = await resp.text(); } catch {}
-      throw new Error(`LLM ${resp.status}: ${detail.slice(0, 200)}`);
+      const status = resp.status;
+      try { await resp.arrayBuffer(); } catch { /* discard provider body; never log or forward it */ }
+      if (status === 401 || status === 403) {
+        console.error("Assistant upstream auth failed, status:", status);
+        return res.status(502).json({
+          message: "AI 服务密钥无效或已过期，请检查 Render 中的 LLM_API_KEY、LLM_BASE_URL 和 LLM_MODEL。",
+          code: "LLM_AUTH",
+        });
+      }
+      console.error("Assistant upstream failed, status:", status);
+      return res.status(502).json({ message: "AI 助手暂时不可用，请稍后再试。" });
     }
-    const data = await resp.json();
+    let data;
+    try {
+      data = await resp.json();
+    } catch {
+      console.error("Assistant upstream returned non-JSON, status:", resp.status);
+      return res.status(502).json({ message: "AI 助手暂时不可用，请稍后再试。" });
+    }
     const reply = data?.choices?.[0]?.message?.content || "（暂时没有返回内容）";
     return res.json({ reply });
-  } catch (error) {
-    console.error("Assistant failed:", error.message);
+  } catch {
+    console.error("Assistant request failed.");
     return res.status(502).json({ message: "AI 助手暂时不可用，请稍后再试。" });
   }
 });

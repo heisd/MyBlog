@@ -1,4 +1,4 @@
-/* 悬浮 AI 助手（会员专享）。在登录后的页面注入；非会员显示开通提示。 */
+/* 悬浮 AI 助手（会员专享）。登录后在阅读页注入；未登录直接退出。非会员看到开通说明。 */
 (function () {
   "use strict";
   const API_BASE = "https://myblogbackend-njns.onrender.com";
@@ -12,142 +12,640 @@
     return headers;
   }
 
-  // 未登录则不注入助手（项目页本身会跳转到 /welcome）
   if (!localStorage.getItem("visitorAccessToken") && !localStorage.getItem("adminToken")) return;
+  if (document.querySelector(".ai-shell")) return;
 
   const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const style = document.createElement("style");
   style.textContent = `
-    .ai-fab{position:fixed;right:18px;bottom:18px;z-index:48;width:56px;height:56px;border-radius:50%;border:none;cursor:pointer;
-      background:linear-gradient(135deg,#cc6a2d,#8e4317);color:#fff;font-size:24px;box-shadow:0 12px 28px rgba(204,106,45,.45);
-      display:flex;align-items:center;justify-content:center;transition:transform 160ms ease,box-shadow 160ms ease;}
-    .ai-fab:hover{transform:translateY(-3px) scale(1.05);box-shadow:0 16px 34px rgba(204,106,45,.55);}
-    .ai-fab:active{transform:scale(.96);}
-    .ai-panel{position:fixed;right:18px;bottom:86px;z-index:48;width:min(92vw,380px);height:min(74vh,560px);
-      background:#fffdf8;border:1px solid #e5dbcf;border-radius:20px;box-shadow:0 30px 60px rgba(68,48,30,.28);
-      display:none;flex-direction:column;overflow:hidden;font-family:Georgia,"Times New Roman",serif;}
-    .ai-panel.open{display:flex;animation:ai-in 200ms ease;}
-    @keyframes ai-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-    .ai-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #e5dbcf;background:rgba(204,106,45,.06);}
-    .ai-head b{color:#8e4317;font-size:1rem;}
-    .ai-head .ai-close{border:none;background:none;font-size:22px;line-height:1;color:#6b625b;cursor:pointer;padding:0 4px;}
-    .ai-body{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:#f8f4ed;}
-    .ai-msg{max-width:86%;padding:10px 13px;border-radius:14px;line-height:1.7;font-size:.95rem;white-space:pre-wrap;word-break:break-word;}
-    .ai-msg.user{align-self:flex-end;background:#cc6a2d;color:#fff;border-bottom-right-radius:4px;}
-    .ai-msg.bot{align-self:flex-start;background:#fff;border:1px solid #e5dbcf;color:#1f1f1f;border-bottom-left-radius:4px;}
-    .ai-msg.sys{align-self:center;color:#6b625b;font-size:.86rem;background:none;text-align:center;}
-    .ai-foot{display:flex;gap:8px;padding:12px;border-top:1px solid #e5dbcf;background:#fffdf8;}
-    .ai-foot textarea{flex:1;resize:none;border:1px solid #e5dbcf;border-radius:12px;padding:10px 12px;font:inherit;font-size:.95rem;height:42px;max-height:120px;background:#fffefb;color:#1f1f1f;}
-    .ai-foot textarea:focus{outline:none;border-color:#cc6a2d;box-shadow:0 0 0 3px rgba(204,106,45,.14);}
-    .ai-send{border:none;border-radius:12px;padding:0 16px;background:#cc6a2d;color:#fff;font:inherit;font-weight:700;cursor:pointer;}
-    .ai-send:disabled{opacity:.55;cursor:not-allowed;}
-    .ai-locked{padding:22px;text-align:center;color:#6b625b;line-height:1.8;}
-    .ai-locked a{color:#8e4317;font-weight:700;}
-    .ai-cta{display:inline-flex;align-items:center;gap:6px;margin-top:16px;padding:11px 20px;border-radius:999px;
-      background:linear-gradient(135deg,#cc6a2d,#8e4317);color:#fff !important;text-decoration:none;font-weight:700;
-      box-shadow:0 10px 24px rgba(204,106,45,.4);transition:transform 160ms ease,box-shadow 160ms ease;}
-    .ai-cta:hover{transform:translateY(-2px) scale(1.02);box-shadow:0 14px 30px rgba(204,106,45,.5);}
-    @media (prefers-reduced-motion: reduce){.ai-fab{transition:none}.ai-panel.open{animation:none}}
+    .ai-shell, .ai-shell * { box-sizing: border-box; }
+    .ai-shell {
+      position: fixed;
+      z-index: 60;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100dvh;
+      pointer-events: none;
+      font-family: Georgia, "Times New Roman", serif;
+      color: #1f1f1f;
+    }
+    html[data-assistant="off"] .ai-shell { display: none !important; }
+    .ai-fab, .ai-panel { pointer-events: auto; }
+    .ai-fab {
+      position: absolute;
+      right: max(16px, env(safe-area-inset-right));
+      bottom: max(18px, env(safe-area-inset-bottom));
+      width: 56px;
+      height: 56px;
+      padding: 0;
+      border-radius: 50%;
+      border: 1px solid #e5dbcf;
+      background: #fffdf8;
+      color: #8e4317;
+      box-shadow: 0 8px 18px rgba(68, 48, 30, 0.16);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 160ms ease, background 160ms ease, color 160ms ease, border-color 160ms ease;
+    }
+    .ai-fab:hover { transform: translateY(-2px); border-color: #cc6a2d; }
+    .ai-fab:active { transform: translateY(0) scale(0.98); }
+    .ai-fab[aria-expanded="true"] {
+      background: #8e4317;
+      border-color: #8e4317;
+      color: #fffdf8;
+    }
+    .ai-fab svg { display: block; }
+    .ai-fab .ai-icon-close { display: none; }
+    .ai-fab[aria-expanded="true"] .ai-icon-open { display: none; }
+    .ai-fab[aria-expanded="true"] .ai-icon-close { display: block; }
+    .ai-fab[hidden] { display: none !important; }
+    .ai-panel {
+      position: absolute;
+      right: max(12px, env(safe-area-inset-right));
+      top: calc(env(safe-area-inset-top) + 76px);
+      bottom: calc(84px + env(safe-area-inset-bottom));
+      width: min(400px, calc(100% - 24px));
+      display: none;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      background: #fffdf8;
+      border: 1px solid rgba(229, 219, 207, 0.96);
+      border-radius: 26px;
+      box-shadow: 0 28px 60px rgba(68, 48, 30, 0.18);
+    }
+    .ai-panel.open { display: flex; }
+    .ai-head {
+      flex: none;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 14px 14px 18px;
+      border-bottom: 1px solid #e5dbcf;
+      background: linear-gradient(180deg, rgba(204, 106, 45, 0.08), rgba(255, 253, 248, 0.4));
+    }
+    .ai-id { min-width: 0; }
+    .ai-kicker {
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: #8e4317;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .ai-title {
+      margin: 4px 0 0;
+      font-size: 1.2rem;
+      line-height: 1.15;
+      font-weight: 700;
+      color: #1f1f1f;
+    }
+    .ai-sub {
+      margin: 4px 0 0;
+      color: #6b625b;
+      font-size: 0.86rem;
+      line-height: 1.45;
+    }
+    .ai-close {
+      flex: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid #e5dbcf;
+      background: #fffdf8;
+      color: #6b625b;
+      cursor: pointer;
+      font: inherit;
+      font-size: 1.25rem;
+      line-height: 1;
+      padding: 0;
+    }
+    .ai-close:hover { color: #8e4317; border-color: #cc6a2d; }
+    .ai-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background:
+        radial-gradient(circle at top left, rgba(204, 106, 45, 0.08), transparent 32%),
+        linear-gradient(180deg, #f8f4ed 0%, #f4efe7 100%);
+    }
+    .ai-empty, .ai-locked, .ai-status {
+      margin: auto 0;
+    }
+    .ai-empty h2, .ai-locked h2 {
+      margin: 8px 0 8px;
+      font-size: 1.35rem;
+      line-height: 1.25;
+      font-weight: 700;
+    }
+    .ai-empty p, .ai-locked p {
+      margin: 0;
+      color: #6b625b;
+      line-height: 1.75;
+      font-size: 0.96rem;
+    }
+    .ai-steps {
+      list-style: none;
+      margin: 16px 0 18px;
+      padding: 0;
+      display: grid;
+      gap: 10px;
+    }
+    .ai-steps li {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      line-height: 1.5;
+      color: #1f1f1f;
+    }
+    .ai-steps span {
+      flex: none;
+      width: 22px;
+      height: 22px;
+      margin-top: 1px;
+      border-radius: 50%;
+      background: rgba(204, 106, 45, 0.12);
+      color: #8e4317;
+      font-size: 0.78rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .ai-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 18px;
+      border-radius: 999px;
+      background: #cc6a2d;
+      color: #fffdf8;
+      text-decoration: none;
+      font-weight: 700;
+      box-shadow: 0 12px 24px rgba(204, 106, 45, 0.28);
+    }
+    .ai-cta:hover { background: #8e4317; }
+    .ai-status {
+      text-align: center;
+      color: #6b625b;
+      font-size: 0.92rem;
+    }
+    .ai-msg {
+      max-width: 86%;
+      padding: 10px 14px;
+      border-radius: 18px;
+      line-height: 1.7;
+      font-size: 0.95rem;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .ai-msg.user {
+      align-self: flex-end;
+      background: #8e4317;
+      color: #fffdf8;
+      border-bottom-right-radius: 6px;
+    }
+    .ai-msg.bot {
+      align-self: flex-start;
+      background: #fffdf8;
+      border: 1px solid #e5dbcf;
+      color: #1f1f1f;
+      border-bottom-left-radius: 6px;
+    }
+    .ai-msg.pending {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: #6b625b;
+    }
+    .ai-dots { display: inline-flex; gap: 4px; align-items: center; }
+    .ai-dots i {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #cc6a2d;
+      display: block;
+      animation: ai-blink 1s ease-in-out infinite;
+    }
+    .ai-dots i:nth-child(2) { animation-delay: 0.15s; }
+    .ai-dots i:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes ai-blink {
+      0%, 80%, 100% { opacity: 0.25; }
+      40% { opacity: 1; }
+    }
+    .ai-msg.err {
+      align-self: stretch;
+      max-width: none;
+      background: #fff6ef;
+      border: 1px solid #e4c2a8;
+      border-left: 3px solid #cc6a2d;
+      color: #6a3412;
+      border-radius: 18px;
+    }
+    .ai-msg.err .ai-kicker { display: block; margin-bottom: 4px; letter-spacing: 0.14em; }
+    .ai-msg.err p { margin: 0; }
+    .ai-foot {
+      flex: none;
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      padding: 12px;
+      border-top: 1px solid #e5dbcf;
+      background: #fffdf8;
+    }
+    .ai-foot[hidden] { display: none !important; }
+    .ai-foot textarea {
+      flex: 1 1 auto;
+      min-width: 0;
+      resize: none;
+      border: 1px solid #e5dbcf;
+      border-radius: 16px;
+      padding: 10px 12px;
+      font: inherit;
+      font-size: 16px;
+      line-height: 1.45;
+      height: 46px;
+      max-height: 120px;
+      overflow: hidden;
+      appearance: none;
+      -webkit-appearance: none;
+      -moz-appearance: textfield;
+      scrollbar-width: none;
+      background: #fffefb;
+      color: #1f1f1f;
+    }
+    .ai-foot textarea::-webkit-inner-spin-button,
+    .ai-foot textarea::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      appearance: none;
+      margin: 0;
+      display: none;
+    }
+    .ai-foot textarea::-webkit-scrollbar,
+    .ai-foot textarea::-webkit-scrollbar-button {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+    .ai-foot textarea:focus {
+      outline: none;
+      border-color: #cc6a2d;
+      box-shadow: 0 0 0 3px rgba(204, 106, 45, 0.14);
+    }
+    .ai-send {
+      flex: none;
+      height: 44px;
+      border: none;
+      border-radius: 999px;
+      padding: 0 16px;
+      background: #cc6a2d;
+      color: #fffdf8;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ai-send:hover { background: #8e4317; }
+    .ai-send:disabled { opacity: 0.5; cursor: not-allowed; }
+    .ai-fab:focus-visible, .ai-close:focus-visible, .ai-send:focus-visible, .ai-cta:focus-visible, .ai-foot textarea:focus-visible {
+      outline: 3px solid rgba(204, 106, 45, 0.45);
+      outline-offset: 3px;
+    }
+    .ai-sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .ai-fab { transition: none; }
+      .ai-dots i { animation: none; opacity: 0.8; }
+    }
   `;
   document.head.appendChild(style);
 
-  const fab = document.createElement("button");
-  fab.className = "ai-fab";
-  fab.type = "button";
-  fab.title = "AI 助手";
-  fab.setAttribute("aria-label", "AI 助手");
-  fab.textContent = "🤖";
+  const shell = document.createElement("div");
+  shell.className = "ai-shell";
+  shell.innerHTML =
+      '<section class="ai-panel" id="ai-panel" role="dialog" aria-modal="false" aria-labelledby="ai-title" aria-hidden="true">' +
+      '<div class="ai-head">' +
+        '<div class="ai-id">' +
+          '<div class="ai-kicker">Heisd.Stark</div>' +
+          '<h2 class="ai-title" id="ai-title">AI 助手</h2>' +
+          '<p class="ai-sub">机器人、视觉与站内项目</p>' +
+        "</div>" +
+        '<button class="ai-close" type="button" aria-label="关闭">×</button>' +
+      "</div>" +
+      '<div class="ai-body" id="ai-body" aria-live="polite"></div>' +
+      '<form class="ai-foot" id="ai-foot">' +
+        '<label class="ai-sr" for="ai-input">消息</label>' +
+        '<textarea id="ai-input" placeholder="问问这些项目是怎么做的" rows="1" enterkeyhint="send" inputmode="text" autocomplete="off"></textarea>' +
+        '<button class="ai-send" type="submit">发送</button>' +
+      "</form>" +
+    "</section>" +
+    '<button class="ai-fab" type="button" aria-label="打开 AI 助手" aria-expanded="false" aria-controls="ai-panel" title="AI 助手">' +
+      '<svg class="ai-icon-open" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">' +
+        '<path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M7.5 10.5h12.4a2.2 2.2 0 0 1 2.2 2.2v6.2L18.6 16.6H9.7a2.2 2.2 0 0 1-2.2-2.2v-1.7a2.2 2.2 0 0 1 2.2-2.2z"/>' +
+        '<path fill="currentColor" d="M22.4 6.1l.55 1.35 1.35.55-1.35.55-.55 1.35-.55-1.35-1.35-.55 1.35-.55z"/>' +
+      "</svg>" +
+      '<svg class="ai-icon-close" viewBox="0 0 32 32" width="16" height="16" aria-hidden="true">' +
+        '<path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M9 9l14 14M23 9L9 23"/>' +
+      "</svg>" +
+    "</button>";
+  document.body.appendChild(shell);
 
-  const panel = document.createElement("div");
-  panel.className = "ai-panel";
-  panel.innerHTML =
-    '<div class="ai-head"><b>AI 助手</b><button class="ai-close" type="button" aria-label="关闭">×</button></div>' +
-    '<div class="ai-body" id="ai-body"></div>' +
-    '<form class="ai-foot" id="ai-foot"><textarea id="ai-input" placeholder="问我关于这些项目的任何问题…" rows="1"></textarea><button class="ai-send" type="submit">发送</button></form>';
-
-  document.body.appendChild(fab);
-  document.body.appendChild(panel);
-
-  const body = panel.querySelector("#ai-body");
-  const form = panel.querySelector("#ai-foot");
-  const input = panel.querySelector("#ai-input");
-  const sendBtn = panel.querySelector(".ai-send");
+  const panel = shell.querySelector(".ai-panel");
+  const fab = shell.querySelector(".ai-fab");
+  const body = shell.querySelector("#ai-body");
+  const form = shell.querySelector("#ai-foot");
+  const input = shell.querySelector("#ai-input");
+  const sendBtn = shell.querySelector(".ai-send");
+  const sub = shell.querySelector(".ai-sub");
 
   let isMember = Boolean(localStorage.getItem("adminToken"));
   let memberChecked = false;
-  let memberUntil = null;
   const messages = [];
+  let safeBottom = 0;
+  let headerObserver = null;
+  let watchedHeader = null;
+
+  function watchHeader(bar) {
+    if (bar === watchedHeader) return;
+    if (headerObserver) headerObserver.disconnect();
+    watchedHeader = bar;
+    headerObserver = null;
+    if (!bar || typeof ResizeObserver !== "function") return;
+    headerObserver = new ResizeObserver(queueLayout);
+    headerObserver.observe(bar);
+  }
+
+  function readSafeBottom() {
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:fixed;bottom:0;padding-bottom:env(safe-area-inset-bottom);visibility:hidden;pointer-events:none;";
+    document.body.appendChild(probe);
+    safeBottom = parseFloat(getComputedStyle(probe).paddingBottom) || 0;
+    probe.remove();
+  }
+
+  function layoutAssistant() {
+    const vv = window.visualViewport;
+    const offsetTop = vv ? vv.offsetTop : 0;
+    const offsetLeft = vv ? vv.offsetLeft : 0;
+    const height = vv ? vv.height : window.innerHeight;
+    const width = vv ? vv.width : window.innerWidth;
+
+    shell.style.top = offsetTop + "px";
+    shell.style.left = offsetLeft + "px";
+    shell.style.width = width + "px";
+    shell.style.height = height + "px";
+    shell.style.right = "auto";
+    shell.style.bottom = "auto";
+
+    const bar = document.querySelector("[data-site-header], .site-header, .topbar");
+    watchHeader(bar);
+    let headerBottom = 0;
+    if (bar) {
+      const rect = bar.getBoundingClientRect();
+      if (rect.bottom > 0 && rect.top < height * 0.7) headerBottom = rect.bottom;
+    }
+
+    const side = 12;
+    const fabSize = 56;
+    const fabGap = 18;
+    const keyboardOpen = Boolean(vv) && window.innerHeight - offsetTop - height > 140 && panel.classList.contains("open");
+    fab.hidden = keyboardOpen;
+    fab.style.right = side + "px";
+    fab.style.bottom = (fabGap + (keyboardOpen ? 0 : safeBottom)) + "px";
+
+    const minPanel = 180;
+    let bottomReserve = keyboardOpen ? 10 : fabSize + fabGap + 12 + safeBottom;
+    let panelTop = Math.max(8, Math.round(headerBottom + 10));
+    if (height - panelTop - bottomReserve < minPanel) {
+      const belowHeader = height - panelTop - 8;
+      if (belowHeader >= minPanel) {
+        bottomReserve = Math.max(8, height - panelTop - minPanel);
+      } else {
+        panelTop = 8;
+        bottomReserve = Math.max(8, height - 8 - minPanel);
+      }
+    }
+    const available = Math.max(0, height - panelTop - bottomReserve);
+    const used = Math.min(560, available);
+    const top = height - bottomReserve - used;
+    panel.style.top = Math.max(0, top) + "px";
+    panel.style.bottom = Math.max(0, bottomReserve) + "px";
+    panel.style.right = side + "px";
+    panel.style.left = "auto";
+    panel.style.width = Math.min(400, Math.max(0, width - side * 2)) + "px";
+    panel.style.height = "auto";
+  }
+
+  let layoutQueued = false;
+  function queueLayout() {
+    if (layoutQueued) return;
+    layoutQueued = true;
+    requestAnimationFrame(() => {
+      layoutQueued = false;
+      layoutAssistant();
+    });
+  }
+
+  function listen(target, type, fn, opts) {
+    let proto = Object.getPrototypeOf(target);
+    while (proto) {
+      if (typeof proto.addEventListener === "function") {
+        proto.addEventListener.call(target, type, fn, opts);
+        return;
+      }
+      proto = Object.getPrototypeOf(proto);
+    }
+    target.addEventListener(type, fn, opts);
+  }
+
+  readSafeBottom();
+  layoutAssistant();
+  listen(window, "resize", queueLayout);
+  if (window.visualViewport) {
+    listen(window.visualViewport, "resize", queueLayout);
+    listen(window.visualViewport, "scroll", queueLayout);
+  }
+
+  function scrollBody() {
+    body.scrollTop = body.scrollHeight;
+  }
 
   function addMsg(role, text) {
     const div = document.createElement("div");
-    div.className = "ai-msg " + (role === "user" ? "user" : role === "system" ? "sys" : "bot");
+    div.className = "ai-msg " + (role === "user" ? "user" : "bot");
     div.textContent = text;
     body.appendChild(div);
-    body.scrollTop = body.scrollHeight;
+    scrollBody();
     return div;
+  }
+
+  function showPending() {
+    const div = document.createElement("div");
+    div.className = "ai-msg bot pending";
+    div.innerHTML = '<span class="ai-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>正在回答</span>';
+    body.appendChild(div);
+    scrollBody();
+    return div;
+  }
+
+  function showError(node, text) {
+    node.className = "ai-msg err";
+    node.setAttribute("role", "alert");
+    const kicker = document.createElement("div");
+    kicker.className = "ai-kicker";
+    kicker.textContent = "暂时无法回答";
+    const copy = document.createElement("p");
+    copy.textContent = text;
+    node.replaceChildren(kicker, copy);
+    scrollBody();
+  }
+
+  function failureMessage(data) {
+    const raw = data && typeof data.message === "string" ? data.message.trim() : "";
+    return raw || "AI 助手暂时不可用，请稍后再试。";
+  }
+
+  function renderEmpty() {
+    const wrap = document.createElement("div");
+    wrap.className = "ai-empty";
+    wrap.innerHTML =
+      '<div class="ai-kicker">Assistant</div>' +
+      "<h2>可以问我站里的项目。</h2>" +
+      "<p>机器人控制、计算机视觉，以及这些文章里的做法，都可以直接问。回答会尽量短一些。</p>";
+    return wrap;
+  }
+
+  function showLocked() {
+    isMember = false;
+    sub.textContent = "会员可用";
+    panel.classList.add("is-locked");
+    form.hidden = true;
+    input.disabled = true;
+    sendBtn.disabled = true;
+    body.innerHTML =
+      '<div class="ai-locked">' +
+        '<div class="ai-kicker">Membership</div>' +
+        "<h2>会员专享</h2>" +
+        "<p>AI 助手只对会员和管理员开放。开通后可以询问站里的机器人、视觉与 AI 项目，也可以在站内浏览私有仓库源码。</p>" +
+        '<ol class="ai-steps">' +
+          "<li><span>1</span>在会员页按方案扫码付款</li>" +
+          "<li><span>2</span>付款后点击「我已付款」</li>" +
+          "<li><span>3</span>管理员核对到账后开通</li>" +
+        "</ol>" +
+        '<a class="ai-cta" href="/welcome">去开通会员</a>' +
+      "</div>";
+  }
+
+  function showReady() {
+    form.hidden = false;
+    panel.classList.remove("is-locked");
+    sub.textContent = "机器人、视觉与站内项目";
+    input.disabled = false;
+    sendBtn.disabled = false;
+    body.querySelectorAll(".ai-status, .ai-locked").forEach((node) => node.remove());
+    if (!body.querySelector(".ai-msg, .ai-empty")) body.appendChild(renderEmpty());
   }
 
   async function ensureMember() {
     if (memberChecked) return isMember;
     memberChecked = true;
-    if (localStorage.getItem("adminToken")) { isMember = true; return true; }
+    if (localStorage.getItem("adminToken")) {
+      isMember = true;
+      return true;
+    }
     try {
       const res = await fetch(`${API_BASE}/api/access/verify`, { headers: accessHeaders() });
-      if (res.ok) { const d = await res.json(); isMember = Boolean(d.member); memberUntil = d.memberUntil || null; }
-    } catch {}
+      if (res.ok) {
+        const data = await res.json();
+        isMember = Boolean(data.member);
+      }
+    } catch { /* 网络失败时按非会员展示开通说明 */ }
     return isMember;
   }
 
-  function showLocked() {
-    body.innerHTML =
-      '<div class="ai-locked">🔒 AI 助手是<strong>会员专享</strong>功能。<br>开通会员后即可使用，并可<strong>站内浏览私有仓库源码</strong>。<br>扫码付款 → 点「我已付款」→ 管理员核对后开通。' +
-      '<br><a class="ai-cta" href="/welcome">⭐ 去开通会员 →</a></div>';
-    input.disabled = true;
-    sendBtn.disabled = true;
-  }
-
-  function showReady() {
-    if (!body.querySelector(".ai-msg")) {
-      addMsg("system", "你好！我是这个站点的 AI 助手，可以聊聊这里的机器人、视觉与 AI 项目。");
-    }
-    input.disabled = false;
-    sendBtn.disabled = false;
-  }
-
-  async function openPanel() {
+  function openPanel() {
     panel.classList.add("open");
-    const member = await ensureMember();
-    if (member) showReady();
-    else showLocked();
-    if (member) input.focus();
+    panel.setAttribute("aria-hidden", "false");
+    fab.setAttribute("aria-expanded", "true");
+    fab.setAttribute("aria-label", "关闭 AI 助手");
+    layoutAssistant();
+    if (!memberChecked && !body.querySelector(".ai-msg, .ai-empty, .ai-locked")) {
+      form.hidden = true;
+      body.innerHTML = '<div class="ai-status">正在确认会员状态</div>';
+    }
+    ensureMember().then((member) => {
+      if (!panel.classList.contains("open")) return;
+      if (member) showReady();
+      else showLocked();
+      if (member) input.focus();
+    });
   }
-  function closePanel() { panel.classList.remove("open"); }
+
+  function closePanel() {
+    panel.classList.remove("open");
+    panel.setAttribute("aria-hidden", "true");
+    fab.setAttribute("aria-expanded", "false");
+    fab.setAttribute("aria-label", "打开 AI 助手");
+    fab.hidden = false;
+    layoutAssistant();
+  }
 
   fab.addEventListener("click", () => (panel.classList.contains("open") ? closePanel() : openPanel()));
   panel.querySelector(".ai-close").addEventListener("click", closePanel);
+  listen(document, "keydown", (event) => {
+    if (event.key === "Escape" && panel.classList.contains("open")) closePanel();
+  });
+
+  const routeObserver = new MutationObserver(() => {
+    if (document.documentElement.dataset.assistant !== "on") closePanel();
+    else queueLayout();
+  });
+  routeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-assistant"] });
 
   input.addEventListener("input", () => {
-    input.style.height = "42px";
+    input.style.height = "46px";
     input.style.height = Math.min(120, input.scrollHeight) + "px";
   });
-  input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      form.requestSubmit();
+    }
   });
 
   let busy = false;
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
     if (busy || !isMember) return;
     const text = input.value.trim();
     if (!text) return;
     busy = true;
     sendBtn.disabled = true;
     input.value = "";
-    input.style.height = "42px";
+    input.style.height = "46px";
+    const empty = body.querySelector(".ai-empty");
+    if (empty) empty.remove();
     addMsg("user", text);
     messages.push({ role: "user", content: text });
-    const thinking = addMsg("bot", "…");
+    const thinking = showPending();
     try {
       const res = await fetch(`${API_BASE}/api/assistant/chat`, {
         method: "POST",
@@ -155,17 +653,31 @@
         body: JSON.stringify({ messages }),
       });
       const data = await res.json().catch(() => ({}));
-      if (res.status === 401) { window.location.href = "/welcome"; return; }
-      if (res.status === 403) { thinking.remove(); showLocked(); return; }
-      if (!res.ok) { thinking.textContent = data.message || "AI 暂时不可用，请稍后再试。"; return; }
-      thinking.textContent = data.reply || "（没有返回内容）";
+      if (res.status === 401 && (!data.code || data.code === "ACCESS_REQUIRED")) {
+        window.location.href = "/welcome";
+        return;
+      }
+      if (res.status === 403 && data.code === "MEMBER_ONLY") {
+        thinking.remove();
+        showLocked();
+        return;
+      }
+      if (!res.ok) {
+        showError(thinking, failureMessage(data));
+        return;
+      }
+      const reply = data.reply || "（没有返回内容）";
+      thinking.className = "ai-msg bot";
+      thinking.textContent = reply;
       messages.push({ role: "assistant", content: data.reply || "" });
     } catch {
-      thinking.textContent = "网络异常，请稍后再试。";
+      showError(thinking, "网络异常，请稍后再试。");
     } finally {
       busy = false;
-      sendBtn.disabled = false;
-      body.scrollTop = body.scrollHeight;
+      if (isMember) sendBtn.disabled = false;
+      scrollBody();
     }
   });
+
+  if (reduceMotion) panel.style.animation = "none";
 })();

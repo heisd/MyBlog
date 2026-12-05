@@ -1,17 +1,17 @@
 import { createRouter, createWebHistory } from "vue-router";
 
 const routes = [
-  { path: "/", component: () => import("./pages/HomeView.vue"), meta: { authNav: true, assistant: false } },
+  { path: "/", component: () => import("./pages/HomeView.vue"), meta: { authNav: true, assistant: true } },
   { path: "/projects", component: () => import("./pages/ProjectsView.vue"), meta: { authNav: true, assistant: true } },
   { path: "/project/:id", component: () => import("./pages/ProjectDetailView.vue"), meta: { authNav: true, assistant: true } },
-  { path: "/about", component: () => import("./pages/AboutView.vue"), meta: { authNav: true, assistant: false } },
-  { path: "/contact", component: () => import("./pages/ContactView.vue"), meta: { authNav: true, assistant: false } },
+  { path: "/about", component: () => import("./pages/AboutView.vue"), meta: { authNav: true, assistant: true } },
+  { path: "/contact", component: () => import("./pages/ContactView.vue"), meta: { authNav: true, assistant: true } },
   { path: "/welcome", component: () => import("./pages/WelcomeView.vue"), meta: { authNav: true, assistant: false } },
   { path: "/forum", component: () => import("./pages/ForumView.vue"), meta: { authNav: true, assistant: true } },
   { path: "/space", component: () => import("./pages/SpaceView.vue"), meta: { authNav: true, assistant: true } },
-  { path: "/u/:username", component: () => import("./pages/UserView.vue"), meta: { authNav: true, assistant: false } },
-  { path: "/messages", component: () => import("./pages/MessagesView.vue"), meta: { authNav: true, assistant: false } },
-  { path: "/pets", component: () => import("./pages/PetsView.vue"), meta: { authNav: true, assistant: false } },
+  { path: "/u/:username", component: () => import("./pages/UserView.vue"), meta: { authNav: true, assistant: true } },
+  { path: "/messages", component: () => import("./pages/MessagesView.vue"), meta: { authNav: true, assistant: true } },
+  { path: "/pets", component: () => import("./pages/PetsView.vue"), meta: { authNav: true, assistant: true } },
   { path: "/admin", component: () => import("./pages/AdminView.vue"), meta: { authNav: false, assistant: false } },
   { path: "/admin-login", component: () => import("./pages/AdminLoginView.vue"), meta: { authNav: false, assistant: false } },
   { path: "/editor", component: () => import("./pages/EditorView.vue"), meta: { authNav: false, assistant: false } },
