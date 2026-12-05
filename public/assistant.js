@@ -222,6 +222,50 @@
       color: #1f1f1f;
       border-bottom-left-radius: 6px;
     }
+    .ai-msg.ai-md {
+      white-space: normal;
+      max-width: 100%;
+      padding: 12px 14px 10px;
+    }
+    .ai-md > :first-child { margin-top: 0; }
+    .ai-md > :last-child { margin-bottom: 0; }
+    .ai-md p { margin: 0 0 0.75em; }
+    .ai-md h3, .ai-md h4 {
+      margin: 0.15em 0 0.4em;
+      line-height: 1.35;
+      font-weight: 700;
+    }
+    .ai-md h3 { font-size: 1.02rem; }
+    .ai-md h4 { font-size: 0.98rem; }
+    .ai-md ul, .ai-md ol { margin: 0.15em 0 0.75em; padding-left: 1.25em; }
+    .ai-md li { margin: 0.28em 0; }
+    .ai-md li::marker { color: #8e4317; }
+    .ai-md strong { font-weight: 700; }
+    .ai-md a { color: #8e4317; font-weight: 700; }
+    .ai-md code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.86em;
+      background: rgba(142, 67, 23, 0.08);
+      padding: 0.05em 0.35em;
+      border-radius: 6px;
+    }
+    .ai-md pre {
+      margin: 0.35em 0 0.75em;
+      padding: 10px 12px;
+      background: #f6f1e8;
+      border: 1px solid #e5dbcf;
+      border-radius: 12px;
+      overflow-x: auto;
+      white-space: pre;
+      line-height: 1.5;
+    }
+    .ai-md pre code { background: none; padding: 0; overflow-wrap: normal; word-break: normal; }
+    .ai-md blockquote {
+      margin: 0.2em 0 0.75em;
+      padding-left: 0.75em;
+      border-left: 3px solid #e4c2a8;
+      color: #6b625b;
+    }
     .ai-msg.pending {
       display: inline-flex;
       align-items: center;
@@ -488,10 +532,214 @@
     body.scrollTop = body.scrollHeight;
   }
 
+  function mdEl(tag) {
+    return document.createElement(tag);
+  }
+
+  function safeHref(raw) {
+    const url = String(raw || "").trim();
+    if (!url || /[\s"'<>\\]/.test(url) || /%5c/i.test(url) || /%2f%2f/i.test(url)) return "";
+    if (/^(https?:\/\/|mailto:)/i.test(url)) return url;
+    if (url.startsWith("/") && url[1] !== "/" && url[1] !== "\\") return url;
+    return "";
+  }
+
+  function appendInline(parent, text) {
+    const s = String(text);
+    let i = 0;
+    while (i < s.length) {
+      if (s[i] === "`") {
+        const end = s.indexOf("`", i + 1);
+        if (end > i + 1 && !s.slice(i + 1, end).includes("\n")) {
+          parent.appendChild(mdEl("code")).textContent = s.slice(i + 1, end);
+          i = end + 1;
+          continue;
+        }
+      }
+      if (s.startsWith("**", i) || s.startsWith("__", i)) {
+        const marker = s.slice(i, i + 2);
+        const end = s.indexOf(marker, i + 2);
+        if (end > i + 2 && !s.slice(i + 2, end).includes("\n")) {
+          const strong = mdEl("strong");
+          appendInline(strong, s.slice(i + 2, end));
+          parent.appendChild(strong);
+          i = end + 2;
+          continue;
+        }
+      }
+      if (s[i] === "[") {
+        const close = s.indexOf("]", i + 1);
+        if (close > i && s[close + 1] === "(") {
+          const end = s.indexOf(")", close + 2);
+          const dest = end === -1 ? "" : s.slice(close + 2, end);
+          const href = end !== -1 && !/\s/.test(dest) ? safeHref(dest) : "";
+          if (href) {
+            const link = mdEl("a");
+            link.setAttribute("href", href);
+            if (/^https?:/i.test(href)) {
+              link.setAttribute("target", "_blank");
+              link.setAttribute("rel", "noopener noreferrer");
+            }
+            appendInline(link, s.slice(i + 1, close));
+            parent.appendChild(link);
+            i = end + 1;
+            continue;
+          }
+        }
+      }
+      if (s[i] === "*" && s[i + 1] !== "*") {
+        const end = s.indexOf("*", i + 1);
+        if (end > i + 1 && s[end + 1] !== "*" && !s.slice(i + 1, end).includes("\n")) {
+          const em = mdEl("em");
+          appendInline(em, s.slice(i + 1, end));
+          parent.appendChild(em);
+          i = end + 1;
+          continue;
+        }
+      }
+      if (s[i] === "_" && s[i + 1] !== "_" && (i === 0 || /[\s(（]/.test(s[i - 1]))) {
+        const end = s.indexOf("_", i + 1);
+        if (end > i + 1 && s[end + 1] !== "_" && !s.slice(i + 1, end).includes("\n")) {
+          const em = mdEl("em");
+          appendInline(em, s.slice(i + 1, end));
+          parent.appendChild(em);
+          i = end + 1;
+          continue;
+        }
+      }
+      if (s[i] === "\n") {
+        parent.appendChild(mdEl("br"));
+        i += 1;
+        continue;
+      }
+      let j = i + 1;
+      while (j < s.length && !"\n`*[_".includes(s[j])) j += 1;
+      parent.appendChild(document.createTextNode(s.slice(i, j)));
+      i = j;
+    }
+  }
+
+  function parseListLine(line) {
+    const tight = /^([ \t]{0,3})([-*+])(\*\*\S.*)$/.exec(line);
+    if (tight) return { indent: tight[1].length, ordered: false, text: tight[3] };
+    const matched = /^([ \t]*)([-*+]|\d+[.)])([ \t]+)(\S.*)$/.exec(line);
+    if (!matched) return null;
+    const indent = matched[1].replace(/\t/g, "    ").length;
+    if (indent > 12) return null;
+    return { indent, ordered: /^\d/.test(matched[2]), text: matched[4] };
+  }
+
+  function renderList(items) {
+    function build(start) {
+      const base = items[start].indent;
+      const ordered = items[start].ordered;
+      const list = mdEl(ordered ? "ol" : "ul");
+      let index = start;
+      while (index < items.length && items[index].indent === base && items[index].ordered === ordered) {
+        const item = mdEl("li");
+        appendInline(item, items[index].text);
+        index += 1;
+        while (index < items.length && items[index].indent > base) {
+          const nested = build(index);
+          item.appendChild(nested.node);
+          index = nested.next;
+        }
+        list.appendChild(item);
+      }
+      return { node: list, next: index };
+    }
+    const frag = document.createDocumentFragment();
+    let index = 0;
+    while (index < items.length) {
+      const built = build(index);
+      frag.appendChild(built.node);
+      index = built.next;
+    }
+    return frag;
+  }
+
+  function renderMarkdown(raw) {
+    const lines = String(raw || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+    const frag = document.createDocumentFragment();
+    let i = 0;
+    const headingRe = /^(#{1,6})[ \t]+(.+)$/;
+    while (i < lines.length) {
+      const line = lines[i];
+      if (/^[ \t]*```/.test(line)) {
+        const buf = [];
+        i += 1;
+        while (i < lines.length && !/^[ \t]*```/.test(lines[i])) {
+          buf.push(lines[i]);
+          i += 1;
+        }
+        if (i < lines.length) i += 1;
+        const pre = mdEl("pre");
+        const code = mdEl("code");
+        code.textContent = buf.join("\n");
+        pre.appendChild(code);
+        frag.appendChild(pre);
+        continue;
+      }
+      if (!line.trim()) {
+        i += 1;
+        continue;
+      }
+      const heading = headingRe.exec(line);
+      if (heading) {
+        const node = mdEl(heading[1].length <= 2 ? "h3" : "h4");
+        appendInline(node, heading[2]);
+        frag.appendChild(node);
+        i += 1;
+        continue;
+      }
+      if (/^>[ \t]?/.test(line)) {
+        const quote = [];
+        while (i < lines.length && /^>[ \t]?/.test(lines[i])) {
+          quote.push(lines[i].replace(/^>[ \t]?/, ""));
+          i += 1;
+        }
+        const block = mdEl("blockquote");
+        const para = mdEl("p");
+        appendInline(para, quote.join("\n"));
+        block.appendChild(para);
+        frag.appendChild(block);
+        continue;
+      }
+      if (parseListLine(line)) {
+        const items = [];
+        while (i < lines.length && parseListLine(lines[i])) {
+          items.push(parseListLine(lines[i]));
+          i += 1;
+        }
+        frag.appendChild(renderList(items));
+        continue;
+      }
+      const paraLines = [];
+      while (
+        i < lines.length &&
+        lines[i].trim() &&
+        !parseListLine(lines[i]) &&
+        !/^[ \t]*```/.test(lines[i]) &&
+        !headingRe.test(lines[i]) &&
+        !/^>[ \t]?/.test(lines[i])
+      ) {
+        paraLines.push(lines[i]);
+        i += 1;
+      }
+      const para = mdEl("p");
+      appendInline(para, paraLines.join("\n"));
+      frag.appendChild(para);
+    }
+    if (!frag.childNodes.length) frag.appendChild(document.createTextNode(String(raw || "")));
+    return frag;
+  }
+
   function addMsg(role, text) {
     const div = document.createElement("div");
     div.className = "ai-msg " + (role === "user" ? "user" : "bot");
-    div.textContent = text;
+    if (role === "user") div.textContent = text;
+    else div.replaceChildren(renderMarkdown(text));
+    if (role !== "user") div.classList.add("ai-md");
     body.appendChild(div);
     scrollBody();
     return div;
@@ -667,8 +915,8 @@
         return;
       }
       const reply = data.reply || "（没有返回内容）";
-      thinking.className = "ai-msg bot";
-      thinking.textContent = reply;
+      thinking.className = "ai-msg bot ai-md";
+      thinking.replaceChildren(renderMarkdown(reply));
       messages.push({ role: "assistant", content: data.reply || "" });
     } catch {
       showError(thinking, "网络异常，请稍后再试。");

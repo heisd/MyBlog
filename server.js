@@ -102,10 +102,12 @@ const BREVO_API_KEY = process.env.BREVO_API_KEY;
 const BREVO_SENDER = process.env.BREVO_SENDER || CONTACT_TO;
 const BREVO_SENDER_NAME = process.env.BREVO_SENDER_NAME || "Heisd.Stark";
 
-// AI 助手（会员专享）：OpenAI 兼容的 Chat Completions 接口（OpenAI/DeepSeek/Kimi 等均可）。
-const LLM_API_KEY = process.env.LLM_API_KEY;
-const LLM_BASE_URL = (process.env.LLM_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
-const LLM_MODEL = process.env.LLM_MODEL || "gpt-4o-mini";
+// AI 助手（会员专享）：OpenAI 兼容的 Chat Completions 接口。
+// 普通问题走 LLM_MODEL，较难的问题走 LLM_MODEL_HARD。两者共用同一把密钥和同一个 Base URL。
+const LLM_API_KEY = String(process.env.LLM_API_KEY || "").trim();
+const LLM_BASE_URL = (process.env.LLM_BASE_URL || "https://api.deepseek.com/v1").replace(/\/+$/, "");
+const LLM_MODEL = String(process.env.LLM_MODEL || "deepseek-flash").trim() || "deepseek-flash";
+const LLM_MODEL_HARD = String(process.env.LLM_MODEL_HARD || "deepseek-v4-pro").trim() || "deepseek-v4-pro";
 
 // 站内只读源码浏览（会员专享）：用服务端 GitHub Token 拉取私有仓库内容，访客不接触 GitHub。
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || "";
@@ -1978,13 +1980,29 @@ app.delete("/api/admin/visitors/:email", requireAdmin, async (req, res) => {
   }
 });
 
+// 只看最新一条用户消息，本地决定模型。普通对话不会先打一轮分类请求。
+const ASSISTANT_HARD_QUESTION = /为什么|为何|原理|推导|证明|比较|对比|区别|权衡|取舍|架构|调试|排错|优化|复杂度|逐步|深入|源码|算法|公式|实现细节|怎么实现|如何实现|怎么设计|如何设计|设计方案|trade-?off|architect|debug|optimi[sz]e|complexity|step by step|walk me through/i;
+
+function assistantModelFor(messages) {
+  const latest = messages[messages.length - 1];
+  const text = latest && latest.role === "user" ? String(latest.content || "") : "";
+  const questions = (text.match(/[?？]/g) || []).length;
+  const hard = text.length >= 320
+    || questions >= 3
+    || (questions >= 2 && text.length >= 80)
+    || /```/.test(text)
+    || (text.match(/\n/g) || []).length >= 8
+    || ASSISTANT_HARD_QUESTION.test(text);
+  return hard ? LLM_MODEL_HARD : LLM_MODEL;
+}
+
 // AI 助手（会员专享）：代理到 OpenAI 兼容接口
 app.post("/api/assistant/chat", requireVisitor, async (req, res) => {
   const allowed = req.adminSession ? true : req.visitor ? await visitorIsMember(req.visitor.email) : false;
   if (!allowed) {
     return res.status(403).json({ message: "AI 助手为会员专享功能。", code: "MEMBER_ONLY" });
   }
-  if (!String(LLM_API_KEY || "").trim()) {
+  if (!LLM_API_KEY) {
     return res.status(503).json({
       message: "AI 助手尚未配置，请在服务器环境变量中设置有效的 LLM_API_KEY。",
       code: "LLM_UNCONFIGURED",
@@ -2011,13 +2029,15 @@ app.post("/api/assistant/chat", requireVisitor, async (req, res) => {
       "你是 Heisd.Stark 个人博客的 AI 助手，主要帮助会员了解站点上的机器人控制、计算机视觉与 AI 项目，并解答相关技术问题。回答简洁、友好、使用中文。",
   };
 
+  const model = assistantModelFor(safe);
+
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 30000);
     const resp = await fetch(`${LLM_BASE_URL}/chat/completions`, {
       method: "POST",
       headers: { Authorization: `Bearer ${LLM_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: LLM_MODEL, messages: [system, ...safe], temperature: 0.5, max_tokens: 800 }),
+      body: JSON.stringify({ model, messages: [system, ...safe], temperature: 0.5, max_tokens: 800 }),
       signal: controller.signal,
     }).finally(() => clearTimeout(timer));
     if (!resp.ok) {
@@ -2026,7 +2046,7 @@ app.post("/api/assistant/chat", requireVisitor, async (req, res) => {
       if (status === 401 || status === 403) {
         console.error("Assistant upstream auth failed, status:", status);
         return res.status(502).json({
-          message: "AI 服务密钥无效或已过期，请检查 Render 中的 LLM_API_KEY、LLM_BASE_URL 和 LLM_MODEL。",
+          message: "AI 服务密钥无效或已过期，请检查 Render 中的 LLM_API_KEY、LLM_BASE_URL、LLM_MODEL 和 LLM_MODEL_HARD。",
           code: "LLM_AUTH",
         });
       }
