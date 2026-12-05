@@ -1,7 +1,10 @@
 /* 悬浮 AI 助手（会员专享）。登录后在阅读页注入；未登录直接退出。非会员看到开通说明。 */
 (function () {
   "use strict";
-  const API_BASE = "https://myblogbackend-njns.onrender.com";
+  const API_BASE =
+    location.hostname === "localhost" || location.hostname === "127.0.0.1"
+      ? ""
+      : "https://myblogbackend-njns.onrender.com";
 
   function accessHeaders() {
     const headers = {};
@@ -125,6 +128,67 @@
       padding: 0;
     }
     .ai-close:hover { color: #8e4317; border-color: #cc6a2d; }
+    .ai-bar {
+      flex: none;
+      display: flex;
+      gap: 8px;
+      padding: 8px 12px 10px;
+      border-bottom: 1px solid #e5dbcf;
+      background: #fffdf8;
+    }
+    .ai-bar[hidden] { display: none !important; }
+    .ai-tool {
+      border: 1px solid #e5dbcf;
+      background: #fffdf8;
+      color: #8e4317;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      line-height: 1.2;
+      cursor: pointer;
+    }
+    .ai-tool:hover { border-color: #cc6a2d; }
+    .ai-tool[aria-pressed="true"] {
+      background: #8e4317;
+      border-color: #8e4317;
+      color: #fffdf8;
+    }
+    .ai-hist { display: flex; flex-direction: column; gap: 8px; }
+    .ai-hist-note {
+      margin: 8px 0;
+      color: #6b625b;
+      font-size: 0.9rem;
+      line-height: 1.7;
+      text-align: center;
+    }
+    .ai-hist-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      width: 100%;
+      text-align: left;
+      border: 1px solid #e5dbcf;
+      background: #fffdf8;
+      color: #1f1f1f;
+      border-radius: 14px;
+      padding: 10px 12px;
+      font: inherit;
+      cursor: pointer;
+    }
+    .ai-hist-item:hover { border-color: #cc6a2d; }
+    .ai-hist-item.active { border-color: #8e4317; background: rgba(204, 106, 45, 0.08); }
+    .ai-hist-item b {
+      display: block;
+      font-size: 0.92rem;
+      font-weight: 700;
+      line-height: 1.45;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .ai-hist-item span { color: #6b625b; font-size: 0.78rem; }
     .ai-body {
       flex: 1 1 auto;
       min-height: 0;
@@ -360,7 +424,7 @@
     }
     .ai-send:hover { background: #8e4317; }
     .ai-send:disabled { opacity: 0.5; cursor: not-allowed; }
-    .ai-fab:focus-visible, .ai-close:focus-visible, .ai-send:focus-visible, .ai-cta:focus-visible, .ai-foot textarea:focus-visible {
+    .ai-fab:focus-visible, .ai-close:focus-visible, .ai-send:focus-visible, .ai-cta:focus-visible, .ai-tool:focus-visible, .ai-hist-item:focus-visible, .ai-foot textarea:focus-visible {
       outline: 3px solid rgba(204, 106, 45, 0.45);
       outline-offset: 3px;
     }
@@ -394,6 +458,10 @@
         "</div>" +
         '<button class="ai-close" type="button" aria-label="关闭">×</button>' +
       "</div>" +
+      '<div class="ai-bar" id="ai-bar" hidden>' +
+        '<button class="ai-tool" id="ai-history" type="button" aria-pressed="false" aria-controls="ai-body">历史</button>' +
+        '<button class="ai-tool" id="ai-new" type="button">新对话</button>' +
+      "</div>" +
       '<div class="ai-body" id="ai-body" aria-live="polite"></div>' +
       '<form class="ai-foot" id="ai-foot">' +
         '<label class="ai-sr" for="ai-input">消息</label>' +
@@ -419,10 +487,17 @@
   const input = shell.querySelector("#ai-input");
   const sendBtn = shell.querySelector(".ai-send");
   const sub = shell.querySelector(".ai-sub");
+  const tools = shell.querySelector("#ai-bar");
+  const historyBtn = shell.querySelector("#ai-history");
+  const newBtn = shell.querySelector("#ai-new");
 
   let isMember = Boolean(localStorage.getItem("adminToken"));
   let memberChecked = false;
   const messages = [];
+  let conversationId = null;
+  let historyOpen = false;
+  let historySeq = 0;
+  let busy = false;
   let safeBottom = 0;
   let headerObserver = null;
   let watchedHeader = null;
@@ -782,9 +857,13 @@
   }
 
   function showLocked() {
+    historySeq += 1;
+    historyOpen = false;
     isMember = false;
     sub.textContent = "会员可用";
     panel.classList.add("is-locked");
+    if (tools) tools.hidden = true;
+    if (historyBtn) historyBtn.setAttribute("aria-pressed", "false");
     form.hidden = true;
     input.disabled = true;
     sendBtn.disabled = true;
@@ -803,13 +882,22 @@
   }
 
   function showReady() {
-    form.hidden = false;
     panel.classList.remove("is-locked");
-    sub.textContent = "机器人、视觉与站内项目";
+    if (tools) tools.hidden = false;
     input.disabled = false;
-    sendBtn.disabled = false;
+    sendBtn.disabled = busy;
+    if (historyOpen) {
+      form.hidden = true;
+      sub.textContent = "以往对话";
+      return;
+    }
+    form.hidden = false;
+    sub.textContent = "机器人、视觉与站内项目";
     body.querySelectorAll(".ai-status, .ai-locked").forEach((node) => node.remove());
-    if (!body.querySelector(".ai-msg, .ai-empty")) body.appendChild(renderEmpty());
+    if (!body.querySelector(".ai-msg, .ai-empty")) {
+      if (messages.length) renderChat();
+      else body.appendChild(renderEmpty());
+    }
   }
 
   async function ensureMember() {
@@ -835,7 +923,7 @@
     fab.setAttribute("aria-expanded", "true");
     fab.setAttribute("aria-label", "关闭 AI 助手");
     layoutAssistant();
-    if (!memberChecked && !body.querySelector(".ai-msg, .ai-empty, .ai-locked")) {
+    if (!memberChecked && !body.querySelector(".ai-msg, .ai-empty, .ai-locked, .ai-hist")) {
       form.hidden = true;
       body.innerHTML = '<div class="ai-status">正在确认会员状态</div>';
     }
@@ -879,7 +967,156 @@
     }
   });
 
-  let busy = false;
+  function formatWhen(iso) {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return "";
+    return date.toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  }
+
+  function historyNote(data, fallback) {
+    if (data && data.code === "MIGRATION_REQUIRED") return "对话记录还没准备好。聊天可以继续，但不会保存。";
+    return fallback;
+  }
+
+  function renderChat() {
+    historyOpen = false;
+    if (historyBtn) historyBtn.setAttribute("aria-pressed", "false");
+    form.hidden = !isMember;
+    sub.textContent = "机器人、视觉与站内项目";
+    body.replaceChildren();
+    if (!messages.length) {
+      body.appendChild(renderEmpty());
+      return;
+    }
+    for (const message of messages) addMsg(message.role, message.content);
+  }
+
+  function renderHistory(items, note) {
+    historyOpen = true;
+    if (historyBtn) historyBtn.setAttribute("aria-pressed", "true");
+    form.hidden = true;
+    sub.textContent = "以往对话";
+    body.replaceChildren();
+    const wrap = document.createElement("div");
+    wrap.className = "ai-hist";
+    if (note) {
+      const copy = document.createElement("p");
+      copy.className = "ai-hist-note";
+      copy.textContent = note;
+      wrap.appendChild(copy);
+    }
+    if (!items.length && !note) {
+      const copy = document.createElement("p");
+      copy.className = "ai-hist-note";
+      copy.textContent = "还没有对话。发送一条消息后，会出现在这里。";
+      wrap.appendChild(copy);
+    }
+    for (const item of items) {
+      if (!item || typeof item.id !== "string") continue;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "ai-hist-item" + (item.id === conversationId ? " active" : "");
+      const title = document.createElement("b");
+      title.textContent = item.title || "新对话";
+      const when = document.createElement("span");
+      when.textContent = formatWhen(item.updatedAt);
+      button.append(title, when);
+      button.addEventListener("click", () => { openConversation(item.id); });
+      wrap.appendChild(button);
+    }
+    body.appendChild(wrap);
+    body.scrollTop = 0;
+  }
+
+  async function toggleHistory() {
+    if (busy || !isMember) return;
+    if (historyOpen) {
+      historySeq += 1;
+      renderChat();
+      return;
+    }
+    const seq = ++historySeq;
+    historyOpen = true;
+    if (historyBtn) historyBtn.setAttribute("aria-pressed", "true");
+    form.hidden = true;
+    sub.textContent = "以往对话";
+    body.replaceChildren();
+    const status = document.createElement("div");
+    status.className = "ai-status";
+    status.textContent = "正在读取对话";
+    body.appendChild(status);
+    try {
+      const res = await fetch(`${API_BASE}/api/assistant/conversations`, { headers: accessHeaders() });
+      const data = await res.json().catch(() => ({}));
+      if (seq !== historySeq || !historyOpen) return;
+      if (res.status === 401 && (!data.code || data.code === "ACCESS_REQUIRED")) {
+        window.location.href = "/welcome";
+        return;
+      }
+      if (res.status === 403 && data.code === "MEMBER_ONLY") {
+        showLocked();
+        return;
+      }
+      if (!res.ok) {
+        renderHistory([], historyNote(data, "暂时无法读取对话列表。"));
+        return;
+      }
+      const items = Array.isArray(data.conversations) ? data.conversations : [];
+      renderHistory(items, data.code === "MIGRATION_REQUIRED" ? historyNote(data, "") : "");
+    } catch {
+      if (seq !== historySeq || !historyOpen) return;
+      renderHistory([], "网络异常，请稍后再试。");
+    }
+  }
+
+  async function openConversation(id) {
+    if (busy || !isMember || typeof id !== "string") return;
+    const seq = ++historySeq;
+    body.replaceChildren();
+    const status = document.createElement("div");
+    status.className = "ai-status";
+    status.textContent = "正在打开对话";
+    body.appendChild(status);
+    try {
+      const res = await fetch(`${API_BASE}/api/assistant/conversations/${encodeURIComponent(id)}`, { headers: accessHeaders() });
+      const data = await res.json().catch(() => ({}));
+      if (seq !== historySeq) return;
+      if (res.status === 401 && (!data.code || data.code === "ACCESS_REQUIRED")) {
+        window.location.href = "/welcome";
+        return;
+      }
+      if (res.status === 403 && data.code === "MEMBER_ONLY") {
+        showLocked();
+        return;
+      }
+      if (!res.ok || !Array.isArray(data.messages)) {
+        renderHistory([], historyNote(data, "打不开这则对话。"));
+        return;
+      }
+      messages.splice(0, messages.length, ...data.messages.filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string").map((m) => ({ role: m.role, content: m.content })));
+      conversationId = typeof data.id === "string" ? data.id : id;
+      renderChat();
+      input.focus();
+    } catch {
+      if (seq !== historySeq) return;
+      renderHistory([], "网络异常，请稍后再试。");
+    }
+  }
+
+  function startNewChat() {
+    if (busy || !isMember) return;
+    historySeq += 1;
+    conversationId = null;
+    messages.splice(0, messages.length);
+    input.value = "";
+    input.style.height = "46px";
+    renderChat();
+    input.focus();
+  }
+
+  historyBtn.addEventListener("click", toggleHistory);
+  newBtn.addEventListener("click", startNewChat);
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (busy || !isMember) return;
@@ -894,11 +1131,16 @@
     addMsg("user", text);
     messages.push({ role: "user", content: text });
     const thinking = showPending();
+    const payload = {
+      message: text,
+      messages: messages.map((item) => ({ role: item.role, content: item.content })),
+    };
+    if (conversationId) payload.conversationId = conversationId;
     try {
       const res = await fetch(`${API_BASE}/api/assistant/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...accessHeaders() },
-        body: JSON.stringify({ messages }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 401 && (!data.code || data.code === "ACCESS_REQUIRED")) {
@@ -910,10 +1152,28 @@
         showLocked();
         return;
       }
+      if (res.status === 404) {
+        conversationId = null;
+        messages.splice(0, messages.length);
+        renderChat();
+        const note = document.createElement("div");
+        note.className = "ai-msg err";
+        note.setAttribute("role", "alert");
+        const kicker = document.createElement("div");
+        kicker.className = "ai-kicker";
+        kicker.textContent = "暂时无法回答";
+        const copy = document.createElement("p");
+        copy.textContent = "找不到这则对话。可以新开一条。";
+        note.append(kicker, copy);
+        body.appendChild(note);
+        return;
+      }
       if (!res.ok) {
+        if (typeof data.conversationId === "string") conversationId = data.conversationId;
         showError(thinking, failureMessage(data));
         return;
       }
+      if (typeof data.conversationId === "string") conversationId = data.conversationId;
       const reply = data.reply || "（没有返回内容）";
       thinking.className = "ai-msg bot ai-md";
       thinking.replaceChildren(renderMarkdown(reply));

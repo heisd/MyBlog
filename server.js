@@ -1973,6 +1973,14 @@ app.delete("/api/admin/visitors/:email", requireAdmin, async (req, res) => {
     if (likeErr && !isMissingForumTable(likeErr)) {
       console.warn("Cleanup likes for deleted visitor failed:", likeErr.message);
     }
+    // 同一身份的 AI 对话一并删除（消息随会话级联）。未建表时忽略，且不记录正文。
+    const { error: assistantErr } = await supabase
+      .from("assistant_conversations")
+      .delete()
+      .eq("owner_key", email);
+    if (assistantErr && !isMissingAssistantTable(assistantErr)) {
+      console.warn("Cleanup assistant history for deleted visitor failed:", assistantErr.code || "unknown");
+    }
     return res.json({ email: data.email, deleted: true });
   } catch (error) {
     console.error("Delete visitor failed:", error.message);
@@ -1996,41 +2004,62 @@ function assistantModelFor(messages) {
   return hard ? LLM_MODEL_HARD : LLM_MODEL;
 }
 
-// AI 助手（会员专享）：代理到 OpenAI 兼容接口
-app.post("/api/assistant/chat", requireVisitor, async (req, res) => {
+// 对话历史的归属：访客用邮箱，管理员没有 visitors 行，用固定标记。
+const ASSISTANT_OWNER_ADMIN = "__admin__";
+const ASSISTANT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const ASSISTANT_MIGRATION_MESSAGE = "对话记录还不可用，请先在 Supabase 执行 AI 助手历史迁移。";
+
+function assistantOwnerKey(req) {
+  if (req.visitor && req.visitor.email) return normalizeEmail(req.visitor.email);
+  if (req.adminSession) return ASSISTANT_OWNER_ADMIN;
+  return null;
+}
+
+function isMissingAssistantTable(error) {
+  if (!error) return false;
+  if (error.code === "42P01" || error.code === "PGRST205") return true;
+  return /assistant_conversations|assistant_messages|does not exist|could not find the table/i.test(
+    `${error.message || ""} ${error.details || ""} ${error.hint || ""}`
+  );
+}
+
+function assistantTitleFrom(text) {
+  const cleaned = String(text || "").replace(/\s+/g, " ").trim();
+  if (!cleaned) return "新对话";
+  const chars = Array.from(cleaned);
+  if (chars.length <= 42) return cleaned;
+  return `${chars.slice(0, 42).join("").trim()}…`;
+}
+
+function assistantPublicConversation(row) {
+  return {
+    id: row.id,
+    title: row.title || "新对话",
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+async function assistantMemberAllowed(req, res) {
   const allowed = req.adminSession ? true : req.visitor ? await visitorIsMember(req.visitor.email) : false;
   if (!allowed) {
-    return res.status(403).json({ message: "AI 助手为会员专享功能。", code: "MEMBER_ONLY" });
+    res.status(403).json({ message: "AI 助手为会员专享功能。", code: "MEMBER_ONLY" });
+    return false;
   }
-  if (!LLM_API_KEY) {
-    return res.status(503).json({
-      message: "AI 助手尚未配置，请在服务器环境变量中设置有效的 LLM_API_KEY。",
-      code: "LLM_UNCONFIGURED",
-    });
-  }
+  return true;
+}
 
-  const key = req.visitor ? req.visitor.email : "admin";
-  if (!hitWindow(assistantByEmail, key, 60 * 60 * 1000, 40)) {
-    return res.status(429).json({ message: "提问有点频繁，请稍后再聊。" });
-  }
+function assistantHistoryLog(error) {
+  console.error("Assistant history failed:", (error && error.code) || "unknown");
+}
 
-  const incoming = Array.isArray(req.body?.messages) ? req.body.messages : [];
-  const safe = incoming
-    .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
-    .slice(-12)
-    .map((m) => ({ role: m.role, content: m.content.slice(0, 2000) }));
-  if (!safe.length || safe[safe.length - 1].role !== "user") {
-    return res.status(400).json({ message: "消息为空。" });
-  }
-
+async function completeAssistant(safe) {
+  const model = assistantModelFor(safe);
   const system = {
     role: "system",
     content:
       "你是 Heisd.Stark 个人博客的 AI 助手，主要帮助会员了解站点上的机器人控制、计算机视觉与 AI 项目，并解答相关技术问题。回答简洁、友好、使用中文。",
   };
-
-  const model = assistantModelFor(safe);
-
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 30000);
@@ -2045,27 +2074,305 @@ app.post("/api/assistant/chat", requireVisitor, async (req, res) => {
       try { await resp.arrayBuffer(); } catch { /* discard provider body; never log or forward it */ }
       if (status === 401 || status === 403) {
         console.error("Assistant upstream auth failed, status:", status);
-        return res.status(502).json({
-          message: "AI 服务密钥无效或已过期，请检查 Render 中的 LLM_API_KEY、LLM_BASE_URL、LLM_MODEL 和 LLM_MODEL_HARD。",
-          code: "LLM_AUTH",
-        });
+        return {
+          errorStatus: 502,
+          body: {
+            message: "AI 服务密钥无效或已过期，请检查 Render 中的 LLM_API_KEY、LLM_BASE_URL、LLM_MODEL 和 LLM_MODEL_HARD。",
+            code: "LLM_AUTH",
+          },
+        };
       }
       console.error("Assistant upstream failed, status:", status);
-      return res.status(502).json({ message: "AI 助手暂时不可用，请稍后再试。" });
+      return { errorStatus: 502, body: { message: "AI 助手暂时不可用，请稍后再试。" } };
     }
     let data;
     try {
       data = await resp.json();
     } catch {
       console.error("Assistant upstream returned non-JSON, status:", resp.status);
-      return res.status(502).json({ message: "AI 助手暂时不可用，请稍后再试。" });
+      return { errorStatus: 502, body: { message: "AI 助手暂时不可用，请稍后再试。" } };
     }
-    const reply = data?.choices?.[0]?.message?.content || "（暂时没有返回内容）";
-    return res.json({ reply });
+    const content = data?.choices?.[0]?.message?.content;
+    const reply = typeof content === "string" && content ? content : "（暂时没有返回内容）";
+    return { reply: reply.slice(0, 20000) };
   } catch {
     console.error("Assistant request failed.");
-    return res.status(502).json({ message: "AI 助手暂时不可用，请稍后再试。" });
+    return { errorStatus: 502, body: { message: "AI 助手暂时不可用，请稍后再试。" } };
   }
+}
+
+function legacyAssistantMessages(incoming) {
+  return (Array.isArray(incoming) ? incoming : [])
+    .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+    .slice(-12)
+    .map((m) => ({ role: m.role, content: m.content.slice(0, 2000) }));
+}
+
+function assistantMigrationBody() {
+  return { message: ASSISTANT_MIGRATION_MESSAGE, code: "MIGRATION_REQUIRED" };
+}
+
+async function insertAssistantMessage(owner, conversationId, role, content) {
+  const { error } = await supabase.from("assistant_messages").insert({
+    conversation_id: conversationId,
+    owner_key: owner,
+    role,
+    content,
+  });
+  return { error };
+}
+
+async function touchAssistantConversation(owner, id) {
+  const { error } = await supabase
+    .from("assistant_conversations")
+    .update({ updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("owner_key", owner);
+  return { error };
+}
+
+async function discardAssistantConversation(owner, id) {
+  const { error } = await supabase
+    .from("assistant_conversations")
+    .delete()
+    .eq("id", id)
+    .eq("owner_key", owner);
+  if (error && !isMissingAssistantTable(error)) assistantHistoryLog(error);
+}
+
+function statelessAssistantContext(userText, incoming) {
+  const legacy = legacyAssistantMessages(incoming);
+  const last = legacy[legacy.length - 1];
+  if (last && last.role === "user" && last.content === userText) return legacy;
+  return [...legacy, { role: "user", content: userText }].slice(-12);
+}
+
+// 当前会员的对话列表（只有标题和时间，不含正文）。
+app.get("/api/assistant/conversations", requireVisitor, async (req, res) => {
+  if (!(await assistantMemberAllowed(req, res))) return;
+  const owner = assistantOwnerKey(req);
+  if (!owner) return res.status(401).json({ message: "需要登录后才能查看", code: "ACCESS_REQUIRED" });
+  try {
+    const { data, error } = await supabase
+      .from("assistant_conversations")
+      .select("id, title, created_at, updated_at")
+      .eq("owner_key", owner)
+      .order("updated_at", { ascending: false })
+      .limit(40);
+    if (error) {
+      if (isMissingAssistantTable(error)) {
+        return res.status(409).json({ ...assistantMigrationBody(), conversations: [] });
+      }
+      assistantHistoryLog(error);
+      return res.status(500).json({ message: "暂时无法读取对话列表。" });
+    }
+    return res.json({ conversations: (data || []).map(assistantPublicConversation) });
+  } catch {
+    console.error("Assistant history list failed.");
+    return res.status(500).json({ message: "暂时无法读取对话列表。" });
+  }
+});
+
+// 打开一则对话。不是本人的 id 与不存在的 id 都是 404。
+app.get("/api/assistant/conversations/:id", requireVisitor, async (req, res) => {
+  if (!(await assistantMemberAllowed(req, res))) return;
+  const owner = assistantOwnerKey(req);
+  if (!owner) return res.status(401).json({ message: "需要登录后才能查看", code: "ACCESS_REQUIRED" });
+  const id = String(req.params.id || "");
+  if (!ASSISTANT_UUID.test(id)) return res.status(404).json({ message: "找不到这则对话。" });
+  try {
+    const { data: convo, error } = await supabase
+      .from("assistant_conversations")
+      .select("id, title, created_at, updated_at")
+      .eq("id", id)
+      .eq("owner_key", owner)
+      .maybeSingle();
+    if (error) {
+      if (isMissingAssistantTable(error)) return res.status(409).json(assistantMigrationBody());
+      assistantHistoryLog(error);
+      return res.status(500).json({ message: "暂时无法打开这则对话。" });
+    }
+    if (!convo) return res.status(404).json({ message: "找不到这则对话。" });
+    const { data: msgs, error: msgErr } = await supabase
+      .from("assistant_messages")
+      .select("role, content, created_at")
+      .eq("conversation_id", id)
+      .eq("owner_key", owner)
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (msgErr) {
+      if (isMissingAssistantTable(msgErr)) return res.status(409).json(assistantMigrationBody());
+      assistantHistoryLog(msgErr);
+      return res.status(500).json({ message: "暂时无法打开这则对话。" });
+    }
+    const messages = (msgs || [])
+      .slice()
+      .reverse()
+      .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+      .map((m) => ({ role: m.role, content: m.content, createdAt: m.created_at }));
+    return res.json({ ...assistantPublicConversation(convo), messages });
+  } catch {
+    console.error("Assistant history read failed.");
+    return res.status(500).json({ message: "暂时无法打开这则对话。" });
+  }
+});
+
+// AI 助手（会员专享）。带 message 字段时把这一轮写入该会员自己的会话；
+// 模型上下文只来自库里的历史，不采用客户端附带的 messages。
+// 未建表时退回原来的无状态调用。只提交 messages 的旧客户端保持原样，不写库。
+app.post("/api/assistant/chat", requireVisitor, async (req, res) => {
+  if (!(await assistantMemberAllowed(req, res))) return;
+  if (!LLM_API_KEY) {
+    return res.status(503).json({
+      message: "AI 助手尚未配置，请在服务器环境变量中设置有效的 LLM_API_KEY。",
+      code: "LLM_UNCONFIGURED",
+    });
+  }
+
+  const rateKey = req.visitor ? req.visitor.email : "admin";
+  if (!hitWindow(assistantByEmail, rateKey, 60 * 60 * 1000, 40)) {
+    return res.status(429).json({ message: "提问有点频繁，请稍后再聊。" });
+  }
+
+  if (typeof req.body?.message !== "string") {
+    const safe = legacyAssistantMessages(req.body?.messages);
+    if (!safe.length || safe[safe.length - 1].role !== "user") {
+      return res.status(400).json({ message: "消息为空。" });
+    }
+    const result = await completeAssistant(safe);
+    if (result.errorStatus) return res.status(result.errorStatus).json(result.body);
+    return res.json({ reply: result.reply });
+  }
+
+  const userText = String(req.body.message).trim().slice(0, 2000);
+  if (!userText) return res.status(400).json({ message: "消息为空。" });
+  if (req.body.conversationId != null && typeof req.body.conversationId !== "string") {
+    return res.status(400).json({ message: "消息格式不正确。" });
+  }
+  const requestedId = typeof req.body.conversationId === "string" ? req.body.conversationId.trim() : "";
+  if (requestedId && !ASSISTANT_UUID.test(requestedId)) {
+    return res.status(404).json({ message: "找不到这则对话。" });
+  }
+  const owner = assistantOwnerKey(req);
+  if (!owner) return res.status(401).json({ message: "需要登录后才能查看", code: "ACCESS_REQUIRED" });
+
+  let conversationId = "";
+  let prior = [];
+  let historyReady = false;
+  let missingTable = false;
+  const createdNow = !requestedId;
+
+  try {
+    if (requestedId) {
+      const found = await supabase
+        .from("assistant_conversations")
+        .select("id")
+        .eq("id", requestedId)
+        .eq("owner_key", owner)
+        .maybeSingle();
+      if (found.error) {
+        if (isMissingAssistantTable(found.error)) missingTable = true;
+        else {
+          assistantHistoryLog(found.error);
+          return res.status(500).json({ message: "暂时无法保存这则对话。" });
+        }
+      } else if (!found.data) {
+        return res.status(404).json({ message: "找不到这则对话。" });
+      } else {
+        const loaded = await supabase
+          .from("assistant_messages")
+          .select("role, content")
+          .eq("conversation_id", found.data.id)
+          .eq("owner_key", owner)
+          .order("created_at", { ascending: false })
+          .limit(12);
+        if (loaded.error) {
+          if (isMissingAssistantTable(loaded.error)) missingTable = true;
+          else {
+            assistantHistoryLog(loaded.error);
+            return res.status(500).json({ message: "暂时无法保存这则对话。" });
+          }
+        } else {
+          prior = (loaded.data || [])
+            .slice()
+            .reverse()
+            .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+            .map((m) => ({ role: m.role, content: m.content.slice(0, 2000) }));
+          conversationId = found.data.id;
+          historyReady = true;
+        }
+      }
+    } else {
+      const created = await supabase
+        .from("assistant_conversations")
+        .insert({ owner_key: owner, title: assistantTitleFrom(userText) })
+        .select("id")
+        .single();
+      if (created.error) {
+        if (isMissingAssistantTable(created.error)) missingTable = true;
+        else assistantHistoryLog(created.error);
+      } else if (created.data && created.data.id) {
+        conversationId = created.data.id;
+        historyReady = true;
+      }
+    }
+
+    if (historyReady) {
+      const savedUser = await insertAssistantMessage(owner, conversationId, "user", userText);
+      if (savedUser.error) {
+        if (isMissingAssistantTable(savedUser.error)) missingTable = true;
+        else assistantHistoryLog(savedUser.error);
+        if (createdNow && conversationId) await discardAssistantConversation(owner, conversationId);
+        if (!missingTable) return res.status(500).json({ message: "暂时无法保存这则对话。" });
+        historyReady = false;
+        conversationId = "";
+      }
+    }
+  } catch {
+    console.error("Assistant history failed.");
+    historyReady = false;
+    conversationId = "";
+  }
+
+  const safe = historyReady
+    ? [...prior, { role: "user", content: userText }].slice(-12)
+    : statelessAssistantContext(userText, req.body?.messages);
+  if (!safe.length || safe[safe.length - 1].role !== "user") {
+    return res.status(400).json({ message: "消息为空。" });
+  }
+
+  if (historyReady && conversationId) {
+    const touched = await touchAssistantConversation(owner, conversationId);
+    if (touched.error && !isMissingAssistantTable(touched.error)) assistantHistoryLog(touched.error);
+  }
+
+  const result = await completeAssistant(safe);
+  if (result.errorStatus) {
+    const body = { ...result.body };
+    if (historyReady && conversationId) body.conversationId = conversationId;
+    return res.status(result.errorStatus).json(body);
+  }
+
+  if (historyReady && conversationId) {
+    const savedReply = await insertAssistantMessage(owner, conversationId, "assistant", result.reply);
+    const touched = await touchAssistantConversation(owner, conversationId);
+    if (savedReply.error && !isMissingAssistantTable(savedReply.error)) assistantHistoryLog(savedReply.error);
+    if (touched.error && !isMissingAssistantTable(touched.error)) assistantHistoryLog(touched.error);
+    const payload = {
+      reply: result.reply,
+      conversationId,
+      persisted: !savedReply.error,
+    };
+    if (savedReply.error && isMissingAssistantTable(savedReply.error)) {
+      payload.persisted = false;
+      payload.code = "MIGRATION_REQUIRED";
+    }
+    return res.json(payload);
+  }
+
+  const payload = { reply: result.reply, persisted: false };
+  if (missingTable) payload.code = "MIGRATION_REQUIRED";
+  return res.json(payload);
 });
 
 // 源码浏览（会员专享）：项目私有仓库的文件树
