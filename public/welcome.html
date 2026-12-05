@@ -63,6 +63,7 @@
     }
     .tabs button.active { background: #fff; color: var(--accent-dark); box-shadow: 0 4px 12px rgba(68,48,30,0.08); }
     .auth-form { display: grid; gap: 14px; }
+    [hidden] { display: none !important; }
     .auth-form label { font-weight: 700; font-size: 0.92rem; display: grid; gap: 6px; }
     .auth-form input[type="email"],
     .auth-form input[type="password"],
@@ -176,7 +177,7 @@
   <main class="wrap">
     <div class="eyebrow">Project Space</div>
     <h1>欢迎来到项目空间</h1>
-    <p class="lead">查看我的项目需要先登录。还没有账号？注册一个（邮箱验证 + 自设密码），之后即可浏览全部项目。</p>
+    <p class="lead">公开项目可以直接看，不用先登录。登录后可以使用论坛、我的空间和会员功能。还没有账号？注册需要先用邮箱申请，管理员通过后再在这里设置密码。</p>
 
     <div class="auth-card" id="gate">
       <div class="tabs">

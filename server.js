@@ -441,7 +441,8 @@ function verifyVisitorToken(token) {
   }
 }
 
-// 项目数据要求「访客已登录」或「管理员」其一。
+// 论坛、私信、空间等账号功能要求「访客已登录」或「管理员」其一。
+// 已发布项目的读取不走这里，匿名访客也可以打开。
 function requireVisitor(req, res, next) {
   const visitor = verifyVisitorToken((req.get("x-access-token") || "").trim());
   if (visitor) {
@@ -454,6 +455,15 @@ function requireVisitor(req, res, next) {
     return next();
   }
   return res.status(401).json({ message: "需要登录后才能查看项目", code: "ACCESS_REQUIRED" });
+}
+
+// 公开读取时附上已有身份，用来决定私有仓库链接是否可见；没有身份也放行。
+function attachViewer(req, res, next) {
+  const visitor = verifyVisitorToken((req.get("x-access-token") || "").trim());
+  if (visitor) req.visitor = visitor;
+  const admin = verifyAdminToken(readBearerToken(req));
+  if (admin) req.adminSession = admin;
+  return next();
 }
 
 function hashPassword(password) {
@@ -2120,8 +2130,8 @@ app.get("/api/projects/:id/repo/file", requireMember, async (req, res) => {
   }
 });
 
-// 公开列表：仅返回已发布项目，置顶优先，再按日期倒序。
-app.get("/api/projects", requireVisitor, async (req, res) => {
+// 公开列表：匿名可读。仅返回已发布项目，置顶优先，再按日期倒序。
+app.get("/api/projects", attachViewer, async (req, res) => {
   try {
     let { data, error } = await supabase
       .from("projects")
@@ -2181,7 +2191,7 @@ app.get("/api/admin/projects", requireAdmin, async (req, res) => {
   }
 });
 
-app.get("/api/projects/:id", requireVisitor, async (req, res) => {
+app.get("/api/projects/:id", attachViewer, async (req, res) => {
   try {
     const { data, error } = await supabase
       .from("projects")
@@ -2193,7 +2203,7 @@ app.get("/api/projects/:id", requireVisitor, async (req, res) => {
       throw error;
     }
 
-    if (!data) {
+    if (!data || (data.status === "draft" && !req.adminSession)) {
       return res.status(404).json({ message: "Project not found" });
     }
 
@@ -3670,8 +3680,162 @@ app.delete("/api/forum/replies/:id", requireVisitor, async (req, res) => {
   }
 });
 
-app.get("/projects", (req, res) => {
-  res.sendFile(path.join(PUBLIC_DIR, "projects.html"));
+function escapeHtmlText(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function requestOrigin(req) {
+  const configured = String(process.env.BACKEND_PUBLIC_URL || "").trim().replace(/\/+$/, "");
+  if (configured) return configured;
+  const proto = String(req.get("x-forwarded-proto") || req.protocol || "https").split(",")[0].trim() || "https";
+  const host = req.get("host") || "";
+  return `${proto}://${host}`;
+}
+
+function absoluteAsset(origin, value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (raw.startsWith("/")) return origin + raw;
+  return "";
+}
+
+function upsertMeta(html, attr, key, content) {
+  const tag = `<meta ${attr}="${key}" content="${escapeHtmlText(content)}">`;
+  const re = new RegExp(`<meta\\s+${attr}=["']${key}["'][^>]*>`, "i");
+  if (re.test(html)) return html.replace(re, tag);
+  return html.replace("</head>", `  ${tag}\n</head>`);
+}
+
+function applySeo(html, { title, description, canonical, image, type, robots }) {
+  let out = html;
+  const safeTitle = escapeHtmlText(title);
+  if (/<title>[^<]*<\/title>/i.test(out)) {
+    out = out.replace(/<title>[^<]*<\/title>/i, `<title>${safeTitle}</title>`);
+  } else {
+    out = out.replace("</head>", `  <title>${safeTitle}</title>\n</head>`);
+  }
+  out = upsertMeta(out, "name", "description", description);
+  out = upsertMeta(out, "property", "og:title", title);
+  out = upsertMeta(out, "property", "og:description", description);
+  out = upsertMeta(out, "property", "og:url", canonical);
+  out = upsertMeta(out, "property", "og:type", type || "website");
+  out = upsertMeta(out, "property", "og:site_name", "Heisd.Stark");
+  out = upsertMeta(out, "property", "og:locale", "zh_CN");
+  if (image) out = upsertMeta(out, "property", "og:image", image);
+  if (robots) out = upsertMeta(out, "name", "robots", robots);
+  const canonicalTag = `<link rel="canonical" href="${escapeHtmlText(canonical)}">`;
+  if (/<link\s+rel=["']canonical["'][^>]*>/i.test(out)) {
+    out = out.replace(/<link\s+rel=["']canonical["'][^>]*>/i, canonicalTag);
+  } else {
+    out = out.replace("</head>", `  ${canonicalTag}\n</head>`);
+  }
+  if (!/rel=["']icon["']/i.test(out)) {
+    out = out.replace("</head>", `  <link rel="icon" href="/favicon.ico">\n</head>`);
+  }
+  return out;
+}
+
+async function sendSeoFile(req, res, filePath, seo) {
+  const html = await fs.readFile(filePath, "utf8");
+  res.set("Content-Type", "text/html; charset=utf-8");
+  res.send(applySeo(html, seo));
+}
+
+const PUBLIC_PROJECTS_FILE = path.join(ROOT_DIR, "data", "projects.json");
+
+async function readSeedProject(id) {
+  try {
+    const projects = JSON.parse(await fs.readFile(PUBLIC_PROJECTS_FILE, "utf8"));
+    if (!Array.isArray(projects)) return null;
+    return projects.find((item) => item && item.id === id) || null;
+  } catch {
+    return null;
+  }
+}
+
+// 启动时把 data/projects.json 里还没有的公开项目补进 Supabase。
+// 同一个 id 或同一个标题已存在就跳过，避免覆盖后台改过的正文。
+async function ensurePublicProjects() {
+  let projects;
+  try {
+    projects = JSON.parse(await fs.readFile(PUBLIC_PROJECTS_FILE, "utf8"));
+  } catch (error) {
+    console.error("Public project seed unreadable:", error.message);
+    return;
+  }
+  if (!Array.isArray(projects)) return;
+  for (const project of projects) {
+    if (!project || !project.id || !project.title || !project.content) continue;
+    try {
+      await insertPublicProjectIfMissing(project);
+    } catch (error) {
+      console.error(`Seed project ${project.id} failed:`, error.message);
+    }
+  }
+}
+
+async function insertPublicProjectIfMissing(project) {
+  const { data: byId, error: idError } = await supabase
+    .from("projects")
+    .select("id")
+    .eq("id", project.id)
+    .maybeSingle();
+  if (idError) throw idError;
+  if (byId) return;
+
+  const { data: byTitle, error: titleError } = await supabase
+    .from("projects")
+    .select("id")
+    .eq("title", project.title)
+    .maybeSingle();
+  if (titleError) throw titleError;
+  if (byTitle) {
+    console.log(`Seed skip ${project.id}: already stored as ${byTitle.id}`);
+    return;
+  }
+
+  const row = {
+    id: project.id,
+    title: project.title,
+    date: project.date || formatDate(),
+    summary: project.summary || "",
+    content: project.content,
+    coverImage: project.coverImage || "",
+    videoUrl: project.videoUrl || null,
+    repoUrl: project.repoUrl || null,
+    tags: Array.isArray(project.tags) ? project.tags : [],
+    status: project.status === "draft" ? "draft" : "published",
+    pinned: Boolean(project.pinned),
+  };
+
+  let { error } = await supabase.from("projects").insert(row);
+  if (error && isMissingColumn(error)) {
+    const { tags, status, pinned, repoUrl, ...base } = row;
+    ({ error } = await supabase.from("projects").insert(base));
+  }
+  if (error && error.code !== "23505") throw error;
+  if (!error) console.log(`Seeded public project ${project.id}`);
+}
+
+app.get("/projects", async (req, res) => {
+  try {
+    const origin = requestOrigin(req);
+    await sendSeoFile(req, res, path.join(PUBLIC_DIR, "projects.html"), {
+      title: "项目归档 | Heisd.Stark",
+      description: "Heisd.Stark 已发布的机器人与 AI 项目，无需登录即可阅读。当前重点是智元 X2 教育人形机器人。",
+      canonical: `${origin}/projects`,
+      image: `${origin}/assets/x2-cover.svg`,
+      type: "website",
+    });
+  } catch (error) {
+    console.error("Failed to render projects:", error.message);
+    res.status(500).type("html").send("页面暂时无法打开。");
+  }
 });
 
 app.get("/contact", (req, res) => {
@@ -3702,8 +3866,45 @@ app.get("/welcome", (req, res) => {
   res.sendFile(path.join(PUBLIC_DIR, "welcome.html"));
 });
 
-app.get("/project/:id", (req, res) => {
-  res.sendFile(path.join(PUBLIC_DIR, "project-detail.html"));
+app.get("/project/:id", async (req, res) => {
+  try {
+    const origin = requestOrigin(req);
+    const id = String(req.params.id || "");
+    let title = "项目详情 | Heisd.Stark";
+    let description = "Heisd.Stark 的机器人与 AI 项目。";
+    let image = `${origin}/assets/x2-cover.svg`;
+    let robots = "";
+    const applyProjectMeta = (project) => {
+      title = `${project.title} | Heisd.Stark`;
+      description = String(project.summary || description).replace(/\s+/g, " ").trim().slice(0, 180);
+      image = absoluteAsset(origin, project.coverImage) || image;
+    };
+    try {
+      const { data, error } = await supabase
+        .from("projects")
+        .select("id, title, summary, coverImage, status")
+        .eq("id", id)
+        .maybeSingle();
+      if (error) throw error;
+      if (data && data.status !== "draft") applyProjectMeta(data);
+      else robots = "noindex";
+    } catch (error) {
+      console.error("Project page meta failed:", error.message);
+      const seeded = await readSeedProject(id);
+      if (seeded && seeded.status !== "draft") applyProjectMeta(seeded);
+    }
+    await sendSeoFile(req, res, path.join(PUBLIC_DIR, "project-detail.html"), {
+      title,
+      description,
+      canonical: `${origin}/project/${encodeURIComponent(id)}`,
+      image,
+      type: "article",
+      robots,
+    });
+  } catch (error) {
+    console.error("Failed to render project page:", error.message);
+    res.status(500).type("html").send("页面暂时无法打开。");
+  }
 });
 
 app.get("/admin", (req, res) => {
@@ -3720,15 +3921,31 @@ app.get("/admin-login", (req, res) => {
 
 app.get("/", async (req, res) => {
   try {
-    await fs.access(ROOT_INDEX);
-    return res.sendFile(ROOT_INDEX);
-  } catch {
-    return res.sendFile(PUBLIC_INDEX);
+    const origin = requestOrigin(req);
+    const description = "Heisd.Stark 的个人博客：机器人控制、计算机视觉与 AI 实践。当前重点是智元 X2 教育人形机器人。";
+    await sendSeoFile(req, res, ROOT_INDEX, {
+      title: "Heisd.Stark | 个人博客",
+      description,
+      canonical: `${origin}/`,
+      image: `${origin}/assets/x2-cover.svg`,
+      type: "website",
+    });
+  } catch (error) {
+    console.error("Failed to render home:", error.message);
+    try {
+      return res.sendFile(PUBLIC_INDEX);
+    } catch {
+      return res.status(500).type("html").send("页面暂时无法打开。");
+    }
   }
 });
 
 app.use("/api", (req, res) => {
   res.status(404).json({ message: "Not found" });
+});
+
+app.use((req, res) => {
+  res.status(404).sendFile(path.join(PUBLIC_DIR, "404.html"));
 });
 
 app.use((err, req, res, next) => {
@@ -3739,7 +3956,7 @@ app.use((err, req, res, next) => {
   return res.status(status).json({ message: err.message || "Internal server error" });
 });
 
-Promise.allSettled([ensureVideoBucket(), ensureImageBucket()]).finally(() => {
+Promise.allSettled([ensureVideoBucket(), ensureImageBucket(), ensurePublicProjects()]).finally(() => {
   app.listen(PORT, () => {
     console.log(`Server running at http://localhost:${PORT}`);
   });

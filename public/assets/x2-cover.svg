@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-label="智元 X2：网页控制台连接三块板">
+  <rect width="1200" height="630" fill="#f7f3ec"/>
+  <circle cx="1040" cy="90" r="180" fill="#cc6a2d" opacity="0.12"/>
+  <circle cx="140" cy="560" r="160" fill="#8e4317" opacity="0.08"/>
+  <text x="80" y="120" fill="#8e4317" font-family="Georgia, serif" font-size="28" letter-spacing="6">HEISD.STARK</text>
+  <text x="80" y="190" fill="#1f1f1f" font-family="Georgia, serif" font-size="64">智元 X2</text>
+  <text x="80" y="246" fill="#6b625b" font-family="Georgia, serif" font-size="28">教育人形机器人 · 一个项目，三块板</text>
+  <g font-family="Georgia, serif">
+    <rect x="80" y="320" width="250" height="150" rx="24" fill="#fffdf8" stroke="#e5dbcf" stroke-width="2"/>
+    <text x="205" y="385" text-anchor="middle" fill="#8e4317" font-size="22">PC / Web</text>
+    <text x="205" y="422" text-anchor="middle" fill="#1f1f1f" font-size="26">控制台</text>
+    <line x1="330" y1="395" x2="430" y2="395" stroke="#cc6a2d" stroke-width="3"/>
+    <polygon points="430,388 446,395 430,402" fill="#cc6a2d"/>
+    <text x="388" y="378" text-anchor="middle" fill="#8e4317" font-size="16">HTTP</text>
+    <rect x="460" y="300" width="220" height="86" rx="18" fill="#fffdf8" stroke="#cc6a2d" stroke-width="2"/>
+    <text x="570" y="338" text-anchor="middle" fill="#8e4317" font-size="18">SoC0</text>
+    <text x="570" y="366" text-anchor="middle" fill="#1f1f1f" font-size="22">运动</text>
+    <rect x="700" y="300" width="220" height="86" rx="18" fill="#fffdf8" stroke="#8e4317" stroke-width="2" stroke-dasharray="7 6"/>
+    <text x="810" y="338" text-anchor="middle" fill="#8e4317" font-size="18">SoC1</text>
+    <text x="810" y="366" text-anchor="middle" fill="#1f1f1f" font-size="22">智能体 · 空</text>
+    <rect x="940" y="300" width="180" height="86" rx="18" fill="#fffdf8" stroke="#cc6a2d" stroke-width="2"/>
+    <text x="1030" y="338" text-anchor="middle" fill="#8e4317" font-size="18">SoC2</text>
+    <text x="1030" y="366" text-anchor="middle" fill="#1f1f1f" font-size="22">语音</text>
+  </g>
+  <text x="80" y="540" fill="#6b625b" font-family="Georgia, serif" font-size="22">监督下运动 · 急停 · 不做无人值守自主导航</text>
+</svg>

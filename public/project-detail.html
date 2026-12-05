@@ -4,6 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>项目详情 | Heisd.Stark</title>
+  <meta name="description" content="Heisd.Stark 的机器人与 AI 项目。">
+  <link rel="canonical" href="https://myblogbackend-njns.onrender.com/projects">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Heisd.Stark">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:title" content="项目详情 | Heisd.Stark">
+  <meta property="og:description" content="Heisd.Stark 的机器人与 AI 项目。">
+  <meta property="og:url" content="https://myblogbackend-njns.onrender.com/projects">
+  <meta property="og:image" content="https://myblogbackend-njns.onrender.com/assets/x2-cover.svg">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <!-- KaTeX：数学公式渲染（CDN，加载失败时公式降级为源码文本） -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js" crossorigin="anonymous"></script>
@@ -24,6 +35,7 @@
       --shadow: 0 22px 50px rgba(68, 48, 30, 0.08);
     }
     * { box-sizing: border-box; }
+    html { scroll-padding-top: 92px; }
     body {
       margin: 0;
       font-family: Georgia, "Times New Roman", serif;
@@ -38,8 +50,7 @@
       position: sticky;
       top: 0;
       z-index: 20;
-      backdrop-filter: blur(12px);
-      background: rgba(248, 244, 237, 0.78);
+      background: #f7f3ec;
       border-bottom: 1px solid rgba(229, 219, 207, 0.9);
     }
     .topbar-inner {
@@ -558,7 +569,9 @@
   </main>
 
   <script>
-    const API_BASE = "https://myblogbackend-njns.onrender.com";
+    const API_BASE = (location.hostname === "localhost" || location.hostname === "127.0.0.1")
+      ? location.origin
+      : "https://myblogbackend-njns.onrender.com";
     const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let prevUrl = null;
     let nextUrl = null;
@@ -704,8 +717,7 @@
         });
 
         if (result.status === 401) {
-          window.location.href = "/welcome";
-          return;
+          throw new Error("暂时无法加载这个项目。");
         }
         if (!result.ok) {
           throw new Error(result.status === 404 ? "项目不存在。" : "加载项目失败。");
@@ -714,6 +726,16 @@
         if (!project || typeof project !== "object") {
           throw new Error("服务器返回异常，请稍后重试。");
         }
+
+        document.title = `${project.title} | Heisd.Stark`;
+        const descEl = document.querySelector('meta[name="description"]');
+        if (descEl && project.summary) descEl.setAttribute("content", project.summary);
+        const ogTitle = document.querySelector('meta[property="og:title"]');
+        if (ogTitle) ogTitle.setAttribute("content", `${project.title} | Heisd.Stark`);
+        const ogDesc = document.querySelector('meta[property="og:description"]');
+        if (ogDesc && project.summary) ogDesc.setAttribute("content", project.summary);
+        const canonical = document.querySelector('link[rel="canonical"]');
+        if (canonical) canonical.setAttribute("href", `${location.origin}/project/${encodeURIComponent(project.id)}`);
 
         root.className = "";
         root.innerHTML = `
