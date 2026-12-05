@@ -2,11 +2,25 @@
 import { onBeforeUnmount, onMounted } from "vue";
 import { startPage } from "./contact.js";
 
+const CONTACT_TITLE = "联系方式 | Heisd.Stark";
+const CONTACT_DESCRIPTION = "欢迎就机器人与人工智能方向进行交流。可通过邮件或在线留言联系 Heisd.Stark。";
+const previousTitle = document.title;
+const descriptionMeta = document.querySelector('meta[name="description"]');
+const previousDescription = descriptionMeta ? descriptionMeta.getAttribute("content") : null;
+
 let stop = () => {};
 onMounted(() => {
+  document.title = CONTACT_TITLE;
+  if (descriptionMeta) descriptionMeta.setAttribute("content", CONTACT_DESCRIPTION);
   stop = startPage() || (() => {});
 });
-onBeforeUnmount(() => stop());
+onBeforeUnmount(() => {
+  document.title = previousTitle;
+  if (descriptionMeta && previousDescription !== null) {
+    descriptionMeta.setAttribute("content", previousDescription);
+  }
+  stop();
+});
 </script>
 
 <template>
@@ -17,7 +31,7 @@ onBeforeUnmount(() => stop());
         <a href="/">首页</a>
         <a href="/projects">项目归档</a>
         <a href="/forum">论坛</a>
-        <a href="/contact">联系我</a>
+        <a href="/contact">联系方式</a>
         <a href="/admin-login">进入后台</a>
       </nav>
     </div>
@@ -25,22 +39,22 @@ onBeforeUnmount(() => stop());
 
   <main class="section">
     <div class="section-head">
-      <div class="section-kicker">Get in Touch</div>
-      <h1>给我留言</h1>
-      <p class="section-desc">如果你想交流机器人、AI 辅助开发，或者一起讨论一个项目方向，欢迎在下面给我留言。提交后，你的消息会直接发送到我的邮箱，我会尽快回复你。</p>
+      <div class="section-kicker">联系方式</div>
+      <h1>留言</h1>
+      <p class="section-desc">如希望讨论教育人形机器人、AI 辅助开发，或一项具体的项目合作，请在下方留言。提交后，消息将发送至邮箱，并会尽快回复。</p>
     </div>
 
     <div class="layout">
       <section class="panel">
         <h2>发送消息</h2>
-        <p>带 <strong>*</strong> 的为必填项。如果填写了邮箱，我可以更方便地回复你。</p>
+        <p>带 <strong>*</strong> 的为必填项。邮箱选填以便回复。</p>
         <form id="contact-form" novalidate>
           <div class="field">
             <label for="name">你的称呼 <span style="color:var(--accent-dark)">*</span></label>
             <input id="name" name="name" type="text" maxlength="120" autocomplete="name" required>
           </div>
           <div class="field">
-            <label for="email">你的邮箱 <span class="hint">（选填，方便我回复你）</span></label>
+            <label for="email">你的邮箱 <span class="hint">（选填以便回复）</span></label>
             <input id="email" name="email" type="email" maxlength="200" autocomplete="email">
           </div>
           <div class="field">
@@ -53,8 +67,8 @@ onBeforeUnmount(() => stop());
       </section>
 
       <aside class="panel">
-        <h2>其他联系方式</h2>
-        <p>你也可以通过下面的方式直接找到我。</p>
+        <h2>邮件</h2>
+        <p>也可直接发送邮件。</p>
         <ul class="info-list">
           <li>
             <div class="label">邮箱</div>

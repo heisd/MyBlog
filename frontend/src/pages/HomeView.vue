@@ -257,24 +257,24 @@ onBeforeUnmount(() => stop());
     </section>
 
     <section id="contact" class="section">
-      <div class="section-head">
-        <div class="section-kicker">Get in Touch</div>
-        <h2>如果你也关注机器人和 AI，欢迎联系我。</h2>
-        <p class="section-desc">如果你想交流机器人、AI 辅助开发，或者一起讨论一个项目方向，可以通过下面的信息找到我，也可以直接在线给我留言。</p>
-      </div>
       <div class="contact-grid">
-        <article class="contact-card">
-          <h3>邮箱</h3>
-          <p><a href="mailto:2284610019@qq.com">2284610019@qq.com</a></p>
-        </article>
-      </div>
-      <div class="hero-actions">
-        <a class="button button-primary" href="/contact">在线给我留言</a>
+        <div class="section-head">
+          <div class="section-kicker">联系方式</div>
+          <h2><span class="contact-phrase">欢迎就</span><span class="contact-phrase">机器人</span><span class="contact-phrase">与</span><span class="contact-phrase">人工智能</span><span class="contact-phrase">方向</span><span class="contact-phrase">进行交流。</span></h2>
+          <p class="section-desc">如希望讨论教育人形机器人、AI 辅助开发，或一项具体的项目合作，可通过邮件联系，也可以在线留言。</p>
+        </div>
+        <div class="contact-actions">
+          <article class="contact-card">
+            <h3>邮箱</h3>
+            <p><a href="mailto:2284610019@qq.com">2284610019@qq.com</a></p>
+          </article>
+          <a class="button button-primary" href="/contact">在线留言</a>
+        </div>
       </div>
     </section>
   </main>
 
-  <div class="footer-note">这是 Heisd.Stark 的个人博客首页，目前已接入线上项目系统、后台登录保护以及视频上传能力。</div>
+  <div class="footer-note">Heisd.Stark 的个人站点，记录机器人与人工智能方面的项目与学习。</div>
   </div>
 </template>
 
@@ -825,8 +825,33 @@ onBeforeUnmount(() => stop());
 
     .contact-grid {
       display: grid;
-      grid-template-columns: minmax(0, 460px);
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    #contact .section-head {
+      margin-bottom: 0;
+    }
+
+    #contact h2 {
+      line-height: 1.18;
+    }
+
+    #contact h2 .contact-phrase {
+      display: inline-block;
+      white-space: nowrap;
+    }
+
+    .contact-actions {
+      display: grid;
       gap: 18px;
+      align-content: start;
+      justify-items: start;
+    }
+
+    .contact-actions .contact-card {
+      width: 100%;
     }
 
     .contact-card {
