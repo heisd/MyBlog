@@ -222,6 +222,50 @@
       color: #1f1f1f;
       border-bottom-left-radius: 6px;
     }
+    .ai-msg.ai-md {
+      white-space: normal;
+      max-width: 100%;
+      padding: 12px 14px 10px;
+    }
+    .ai-md > :first-child { margin-top: 0; }
+    .ai-md > :last-child { margin-bottom: 0; }
+    .ai-md p { margin: 0 0 0.75em; }
+    .ai-md h3, .ai-md h4 {
+      margin: 0.15em 0 0.4em;
+      line-height: 1.35;
+      font-weight: 700;
+    }
+    .ai-md h3 { font-size: 1.02rem; }
+    .ai-md h4 { font-size: 0.98rem; }
+    .ai-md ul, .ai-md ol { margin: 0.15em 0 0.75em; padding-left: 1.25em; }
+    .ai-md li { margin: 0.28em 0; }
+    .ai-md li::marker { color: #8e4317; }
+    .ai-md strong { font-weight: 700; }
+    .ai-md a { color: #8e4317; font-weight: 700; }
+    .ai-md code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.86em;
+      background: rgba(142, 67, 23, 0.08);
+      padding: 0.05em 0.35em;
+      border-radius: 6px;
+    }
+    .ai-md pre {
+      margin: 0.35em 0 0.75em;
+      padding: 10px 12px;
+      background: #f6f1e8;
+      border: 1px solid #e5dbcf;
+      border-radius: 12px;
+      overflow-x: auto;
+      white-space: pre;
+      line-height: 1.5;
+    }
+    .ai-md pre code { background: none; padding: 0; overflow-wrap: normal; word-break: normal; }
+    .ai-md blockquote {
+      margin: 0.2em 0 0.75em;
+      padding-left: 0.75em;
+      border-left: 3px solid #e4c2a8;
+      color: #6b625b;
+    }
     .ai-msg.pending {
       display: inline-flex;
       align-items: center;
@@ -488,10 +532,162 @@
     body.scrollTop = body.scrollHeight;
   }
 
+  function escapeHtml(value) {
+    return String(value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function safeHref(raw) {
+    const url = String(raw || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').trim();
+    if (!url || /[\s"'<>]/.test(url)) return "";
+    if (/^(https?:\/\/|mailto:)/i.test(url)) return escapeHtml(url);
+    if (url.startsWith("/") && !url.startsWith("//")) return escapeHtml(url);
+    return "";
+  }
+
+  function renderInline(text) {
+    const codes = [];
+    let html = escapeHtml(text).replace(/`([^`\n]+)`/g, (_, code) => {
+      codes.push("<code>" + code + "</code>");
+      return "\u0001" + (codes.length - 1) + "\u0001";
+    });
+    html = html.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (match, label, url) => {
+      const href = safeHref(url);
+      if (!href) return match;
+      const external = /^https?:/i.test(href);
+      const attrs = external ? ' target="_blank" rel="noopener noreferrer"' : "";
+      return '<a href="' + href + '"' + attrs + ">" + label + "</a>";
+    });
+    html = html.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+    html = html.replace(/__([^_\n]+)__/g, "<strong>$1</strong>");
+    html = html.replace(/(^|[\s(（])\*([^*\n]+)\*(?=[\s).,;:!?，。！？、）]|$)/g, "$1<em>$2</em>");
+    html = html.replace(/(^|[\s(（])_([^_\n]+)_(?=[\s).,;:!?，。！？、）]|$)/g, "$1<em>$2</em>");
+    html = html.replace(/\u0001(\d+)\u0001/g, (_, index) => codes[Number(index)] || "");
+    return html.replace(/\n/g, "<br>");
+  }
+
+  function isListLine(line) {
+    return /^[ \t]{0,3}(?:(?:[-*+]|\d+[.)])[ \t]+\S|(?:[-*+])\*\*\S)/.test(line);
+  }
+
+  function listItemText(line) {
+    return line.replace(/^[ \t]{0,3}(?:[-*+]|\d+[.)])[ \t]*/, "");
+  }
+
+  function markdownToHtml(raw) {
+    const lines = String(raw || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+    const blocks = [];
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      if (/^[ \t]*```/.test(line)) {
+        const buf = [];
+        i += 1;
+        while (i < lines.length && !/^[ \t]*```/.test(lines[i])) {
+          buf.push(lines[i]);
+          i += 1;
+        }
+        if (i < lines.length) i += 1;
+        blocks.push("<pre><code>" + escapeHtml(buf.join("\n")) + "</code></pre>");
+        continue;
+      }
+      if (!line.trim()) {
+        i += 1;
+        continue;
+      }
+      const heading = /^(#{1,3})[ \t]+(.+)$/.exec(line);
+      if (heading) {
+        const tag = heading[1].length >= 3 ? "h4" : "h3";
+        blocks.push("<" + tag + ">" + renderInline(heading[2]) + "</" + tag + ">");
+        i += 1;
+        continue;
+      }
+      if (/^>[ \t]?/.test(line)) {
+        const quote = [];
+        while (i < lines.length && /^>[ \t]?/.test(lines[i])) {
+          quote.push(lines[i].replace(/^>[ \t]?/, ""));
+          i += 1;
+        }
+        blocks.push("<blockquote><p>" + renderInline(quote.join("\n")) + "</p></blockquote>");
+        continue;
+      }
+      if (isListLine(line)) {
+        const ordered = /^[ \t]*\d+[.)]/.test(line);
+        const items = [];
+        while (i < lines.length && isListLine(lines[i])) {
+          items.push("<li>" + renderInline(listItemText(lines[i])) + "</li>");
+          i += 1;
+        }
+        const tag = ordered ? "ol" : "ul";
+        blocks.push("<" + tag + ">" + items.join("") + "</" + tag + ">");
+        continue;
+      }
+      const para = [];
+      while (
+        i < lines.length &&
+        lines[i].trim() &&
+        !isListLine(lines[i]) &&
+        !/^[ \t]*```/.test(lines[i]) &&
+        !/^(#{1,3})[ \t]+/.test(lines[i]) &&
+        !/^>[ \t]?/.test(lines[i])
+      ) {
+        para.push(lines[i]);
+        i += 1;
+      }
+      blocks.push("<p>" + renderInline(para.join("\n")) + "</p>");
+    }
+    return blocks.join("");
+  }
+
+  const MD_TAGS = new Set(["P", "H3", "H4", "STRONG", "EM", "UL", "OL", "LI", "A", "CODE", "PRE", "BR", "BLOCKQUOTE"]);
+
+  function sanitizeMarkdown(root) {
+    const elements = [...root.querySelectorAll("*")];
+    elements.forEach((el) => {
+      if (!MD_TAGS.has(el.tagName)) {
+        el.replaceWith(document.createTextNode(el.textContent || ""));
+        return;
+      }
+      [...el.attributes].forEach((attr) => {
+        const name = attr.name.toLowerCase();
+        if (el.tagName === "A" && (name === "href" || name === "target" || name === "rel")) return;
+        el.removeAttribute(attr.name);
+      });
+      if (el.tagName !== "A") return;
+      const href = el.getAttribute("href") || "";
+      if (!/^(https?:\/\/|mailto:|\/(?!\/))/i.test(href)) {
+        el.removeAttribute("href");
+        return;
+      }
+      if (/^https?:/i.test(href)) {
+        el.setAttribute("target", "_blank");
+        el.setAttribute("rel", "noopener noreferrer");
+      } else {
+        el.removeAttribute("target");
+        el.removeAttribute("rel");
+      }
+    });
+  }
+
+  function renderMarkdown(text) {
+    const host = document.createElement("div");
+    host.innerHTML = markdownToHtml(text);
+    sanitizeMarkdown(host);
+    const frag = document.createDocumentFragment();
+    while (host.firstChild) frag.appendChild(host.firstChild);
+    if (!frag.childNodes.length) frag.appendChild(document.createTextNode(String(text || "")));
+    return frag;
+  }
+
   function addMsg(role, text) {
     const div = document.createElement("div");
     div.className = "ai-msg " + (role === "user" ? "user" : "bot");
-    div.textContent = text;
+    if (role === "user") div.textContent = text;
+    else div.replaceChildren(renderMarkdown(text));
+    if (role !== "user") div.classList.add("ai-md");
     body.appendChild(div);
     scrollBody();
     return div;
@@ -667,8 +863,8 @@
         return;
       }
       const reply = data.reply || "（没有返回内容）";
-      thinking.className = "ai-msg bot";
-      thinking.textContent = reply;
+      thinking.className = "ai-msg bot ai-md";
+      thinking.replaceChildren(renderMarkdown(reply));
       messages.push({ role: "assistant", content: data.reply || "" });
     } catch {
       showError(thinking, "网络异常，请稍后再试。");
