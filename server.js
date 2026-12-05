@@ -24,8 +24,8 @@ const MAX_DOCUMENT_BYTES = 15 * 1024 * 1024;
 
 const ROOT_DIR = __dirname;
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
-const ROOT_INDEX = path.join(ROOT_DIR, "index.html");
-const PUBLIC_INDEX = path.join(PUBLIC_DIR, "index.html");
+const DIST_DIR = path.join(ROOT_DIR, "frontend", "dist");
+const SPA_INDEX = path.join(DIST_DIR, "index.html");
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -318,6 +318,7 @@ app.use(
 );
 app.use(express.json({ limit: "1mb" }));
 
+app.use(express.static(DIST_DIR, { index: false, maxAge: "1h" }));
 app.use(express.static(PUBLIC_DIR, { index: false }));
 
 function formatDate(date = new Date()) {
@@ -3740,9 +3741,29 @@ function applySeo(html, { title, description, canonical, image, type, robots }) 
   return out;
 }
 
-async function sendSeoFile(req, res, filePath, seo) {
-  const html = await fs.readFile(filePath, "utf8");
+function stripSpaBlock(html, name) {
+  return html.replace(new RegExp(`<!--${name}-->[\\s\\S]*?<!--/${name}-->\\n?`, "g"), "");
+}
+
+function shapeSpaHtml(html, { math, highlight }) {
+  let out = html;
+  if (!math) {
+    out = stripSpaBlock(out, "math-css");
+    out = stripSpaBlock(out, "math-js");
+  }
+  if (!highlight) {
+    out = stripSpaBlock(out, "hl-css");
+    out = stripSpaBlock(out, "hl-js");
+  }
+  return out;
+}
+
+async function sendSpa(req, res, seo) {
+  const raw = await fs.readFile(SPA_INDEX, "utf8");
+  const html = shapeSpaHtml(raw, seo);
+  res.status(seo.status || 200);
   res.set("Content-Type", "text/html; charset=utf-8");
+  res.set("Cache-Control", "no-cache");
   res.send(applySeo(html, seo));
 }
 
@@ -3822,62 +3843,110 @@ async function insertPublicProjectIfMissing(project) {
   if (!error) console.log(`Seeded public project ${project.id}`);
 }
 
-app.get("/projects", async (req, res) => {
-  try {
-    const origin = requestOrigin(req);
-    await sendSeoFile(req, res, path.join(PUBLIC_DIR, "projects.html"), {
+async function resolvePageSeo(req) {
+  const origin = requestOrigin(req);
+  const image = `${origin}/assets/x2-cover.svg`;
+  const pathName = req.path;
+  const page = (extra) => ({
+    status: 200,
+    image,
+    type: "website",
+    robots: "",
+    math: false,
+    highlight: false,
+    ...extra,
+  });
+
+  if (pathName === "/") {
+    return page({
+      title: "Heisd.Stark | 个人博客",
+      description: "Heisd.Stark 的个人博客：机器人控制、计算机视觉与 AI 实践。当前重点是智元 X2 教育人形机器人。",
+      canonical: `${origin}/`,
+    });
+  }
+  if (pathName === "/projects") {
+    return page({
       title: "项目归档 | Heisd.Stark",
       description: "Heisd.Stark 已发布的机器人与 AI 项目，无需登录即可阅读。当前重点是智元 X2 教育人形机器人。",
       canonical: `${origin}/projects`,
-      image: `${origin}/assets/x2-cover.svg`,
-      type: "website",
     });
-  } catch (error) {
-    console.error("Failed to render projects:", error.message);
-    res.status(500).type("html").send("页面暂时无法打开。");
   }
-});
+  if (pathName === "/contact") {
+    return page({
+      title: "联系我 | Heisd.Stark",
+      description: "给 Heisd.Stark 留言，或发邮件到 2284610019@qq.com。",
+      canonical: `${origin}/contact`,
+    });
+  }
+  if (pathName === "/welcome") {
+    return page({
+      title: "登录 / 注册 | Heisd.Stark 项目空间",
+      description: "公开项目可以直接看。登录后可以使用论坛、我的空间和会员功能。",
+      canonical: `${origin}/welcome`,
+    });
+  }
+  if (pathName === "/forum") {
+    return page({
+      title: "论坛 | Heisd.Stark",
+      description: "Heisd.Stark 论坛。登录后可以发表文章并参与讨论。",
+      canonical: `${origin}/forum`,
+    });
+  }
+  if (pathName === "/space") {
+    return page({
+      title: "我的空间 | Heisd.Stark",
+      description: "登录后的个人写作空间，可保存草稿或发布到论坛。",
+      canonical: `${origin}/space`,
+    });
+  }
+  if (pathName === "/messages") {
+    return page({
+      title: "私信 | Heisd.Stark",
+      description: "与站内用户一对一收发私信。需要登录。",
+      canonical: `${origin}/messages`,
+    });
+  }
+  if (pathName === "/pets") {
+    return page({
+      title: "宠物 | Heisd.Stark",
+      description: "登录后领养并养成站内电子宠物。",
+      canonical: `${origin}/pets`,
+    });
+  }
+  if (pathName === "/admin") {
+    return page({
+      title: "项目后台管理",
+      description: "Heisd.Stark 项目管理后台。",
+      canonical: `${origin}/admin`,
+    });
+  }
+  if (pathName === "/admin-login") {
+    return page({
+      title: "后台登录",
+      description: "登录 Heisd.Stark 项目管理后台。",
+      canonical: `${origin}/admin-login`,
+    });
+  }
+  if (pathName === "/editor") {
+    return page({
+      title: "文章编辑器",
+      description: "编辑 Heisd.Stark 的项目文章。",
+      canonical: `${origin}/editor`,
+      math: true,
+    });
+  }
 
-app.get("/contact", (req, res) => {
-  res.sendFile(path.join(PUBLIC_DIR, "contact.html"));
-});
-
-app.get("/forum", (req, res) => {
-  res.sendFile(path.join(PUBLIC_DIR, "forum.html"));
-});
-
-app.get("/space", (req, res) => {
-  res.sendFile(path.join(PUBLIC_DIR, "space.html"));
-});
-
-app.get("/u/:username", (req, res) => {
-  res.sendFile(path.join(PUBLIC_DIR, "user.html"));
-});
-
-app.get("/messages", (req, res) => {
-  res.sendFile(path.join(PUBLIC_DIR, "messages.html"));
-});
-
-app.get("/pets", (req, res) => {
-  res.sendFile(path.join(PUBLIC_DIR, "pets.html"));
-});
-
-app.get("/welcome", (req, res) => {
-  res.sendFile(path.join(PUBLIC_DIR, "welcome.html"));
-});
-
-app.get("/project/:id", async (req, res) => {
-  try {
-    const origin = requestOrigin(req);
-    const id = String(req.params.id || "");
+  const projectMatch = pathName.match(/^\/project\/([^/]+)$/);
+  if (projectMatch) {
+    const id = projectMatch[1];
     let title = "项目详情 | Heisd.Stark";
     let description = "Heisd.Stark 的机器人与 AI 项目。";
-    let image = `${origin}/assets/x2-cover.svg`;
+    let cover = image;
     let robots = "";
     const applyProjectMeta = (project) => {
       title = `${project.title} | Heisd.Stark`;
       description = String(project.summary || description).replace(/\s+/g, " ").trim().slice(0, 180);
-      image = absoluteAsset(origin, project.coverImage) || image;
+      cover = absoluteAsset(origin, project.coverImage) || image;
     };
     try {
       const { data, error } = await supabase
@@ -3893,59 +3962,54 @@ app.get("/project/:id", async (req, res) => {
       const seeded = await readSeedProject(id);
       if (seeded && seeded.status !== "draft") applyProjectMeta(seeded);
     }
-    await sendSeoFile(req, res, path.join(PUBLIC_DIR, "project-detail.html"), {
+    return page({
       title,
       description,
       canonical: `${origin}/project/${encodeURIComponent(id)}`,
-      image,
+      image: cover,
       type: "article",
       robots,
+      math: true,
+      highlight: true,
     });
-  } catch (error) {
-    console.error("Failed to render project page:", error.message);
-    res.status(500).type("html").send("页面暂时无法打开。");
   }
-});
 
-app.get("/admin", (req, res) => {
-  res.sendFile(path.join(PUBLIC_DIR, "admin.html"));
-});
-
-app.get("/editor", (req, res) => {
-  res.sendFile(path.join(PUBLIC_DIR, "editor.html"));
-});
-
-app.get("/admin-login", (req, res) => {
-  res.sendFile(path.join(PUBLIC_DIR, "admin-login.html"));
-});
-
-app.get("/", async (req, res) => {
-  try {
-    const origin = requestOrigin(req);
-    const description = "Heisd.Stark 的个人博客：机器人控制、计算机视觉与 AI 实践。当前重点是智元 X2 教育人形机器人。";
-    await sendSeoFile(req, res, ROOT_INDEX, {
-      title: "Heisd.Stark | 个人博客",
-      description,
-      canonical: `${origin}/`,
-      image: `${origin}/assets/x2-cover.svg`,
-      type: "website",
+  const userMatch = pathName.match(/^\/u\/([^/]+)$/);
+  if (userMatch) {
+    let name = userMatch[1];
+    try { name = decodeURIComponent(name); } catch { /* keep raw segment */ }
+    return page({
+      title: `${name} 的主页 | Heisd.Stark`,
+      description: `${name} 在 Heisd.Stark 的公开主页。`,
+      canonical: `${origin}/u/${encodeURIComponent(userMatch[1])}`,
     });
-  } catch (error) {
-    console.error("Failed to render home:", error.message);
-    try {
-      return res.sendFile(PUBLIC_INDEX);
-    } catch {
-      return res.status(500).type("html").send("页面暂时无法打开。");
-    }
   }
-});
+
+  return page({
+    status: 404,
+    title: "页面不存在 | Heisd.Stark",
+    description: "这个地址在 Heisd.Stark 的个人博客上不存在。",
+    canonical: `${origin}${pathName}`,
+    robots: "noindex",
+  });
+}
 
 app.use("/api", (req, res) => {
   res.status(404).json({ message: "Not found" });
 });
 
-app.use((req, res) => {
-  res.status(404).sendFile(path.join(PUBLIC_DIR, "404.html"));
+app.use(async (req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+  if (path.extname(req.path)) {
+    return res.status(404).type("text/plain; charset=utf-8").send("Not found");
+  }
+  try {
+    const seo = await resolvePageSeo(req);
+    await sendSpa(req, res, seo);
+  } catch (error) {
+    console.error("Failed to render page:", error.message);
+    if (!res.headersSent) res.status(500).type("html").send("页面暂时无法打开。");
+  }
 });
 
 app.use((err, req, res, next) => {

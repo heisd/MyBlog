@@ -4,7 +4,10 @@
   "description": "Personal blog backend with projects CRUD for robotics and AI posts.",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "build": "npm install --prefix frontend && npm run build --prefix frontend",
+    "dev": "node server.js",
+    "dev:web": "npm run dev --prefix frontend"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",

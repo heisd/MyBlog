@@ -1,11 +1,43 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>后台登录</title>
-  <style>
-    :root {
+<script setup>
+import { onBeforeUnmount, onMounted } from "vue";
+import { startPage } from "./admin-login.js";
+
+let stop = () => {};
+onMounted(() => {
+  stop = startPage() || (() => {});
+});
+onBeforeUnmount(() => stop());
+</script>
+
+<template>
+  <main class="card">
+    <div class="eyebrow">Admin Access</div>
+    <h1>后台登录</h1>
+    <p>请输入管理员用户名和密码。登录后你可以新增、编辑和删除项目内容，也可以为项目添加演示视频链接。</p>
+
+    <form id="login-form">
+      <label>
+        用户名
+        <input id="username" name="username" autocomplete="username" required>
+      </label>
+
+      <label>
+        密码
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+      </label>
+
+      <button type="submit">登录后台</button>
+    </form>
+
+    <div id="message" class="message">请输入登录信息。</div>
+    <div class="links">
+      <a href="/projects">返回项目列表</a>
+    </div>
+  </main>
+</template>
+
+<style>
+:root {
       --bg: #f4f1ea;
       --card: rgba(255, 252, 246, 0.95);
       --ink: #1f2328;
@@ -165,109 +197,4 @@
       text-decoration: none;
       font-weight: 700;
     }
-  </style>
-</head>
-<body>
-  <main class="card">
-    <div class="eyebrow">Admin Access</div>
-    <h1>后台登录</h1>
-    <p>请输入管理员用户名和密码。登录后你可以新增、编辑和删除项目内容，也可以为项目添加演示视频链接。</p>
-
-    <form id="login-form">
-      <label>
-        用户名
-        <input id="username" name="username" autocomplete="username" required>
-      </label>
-
-      <label>
-        密码
-        <input id="password" name="password" type="password" autocomplete="current-password" required>
-      </label>
-
-      <button type="submit">登录后台</button>
-    </form>
-
-    <div id="message" class="message">请输入登录信息。</div>
-    <div class="links">
-      <a href="/projects">返回项目列表</a>
-    </div>
-  </main>
-
-  <script>
-    const API_BASE = "https://myblogbackend-njns.onrender.com";
-    const AUTH_TOKEN_KEY = "adminToken";
-    const form = document.getElementById("login-form");
-    const message = document.getElementById("message");
-
-    function setMessage(text, isError = false) {
-      message.textContent = text;
-      message.className = isError ? "message error" : "message";
-    }
-
-    async function verifyExistingSession() {
-      const token = localStorage.getItem(AUTH_TOKEN_KEY);
-      if (!token) return;
-
-      try {
-        const response = await fetch(`${API_BASE}/api/auth/verify`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        if (response.ok) {
-          window.location.href = "/admin";
-        }
-      } catch {}
-    }
-
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      setMessage("正在登录...");
-
-      try {
-        const response = await fetch(`${API_BASE}/api/auth/login`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            username: form.username.value.trim(),
-            password: form.password.value
-          })
-        });
-
-        const raw = await response.text();
-        let result = {};
-        try {
-          result = raw ? JSON.parse(raw) : {};
-        } catch {
-          throw new Error(`服务器返回异常（HTTP ${response.status}），后端可能未正常运行，请稍后重试。`);
-        }
-        if (!response.ok) {
-          throw new Error(result.message || `登录失败（HTTP ${response.status}）。`);
-        }
-
-        localStorage.setItem(AUTH_TOKEN_KEY, result.token);
-        window.location.href = "/admin";
-      } catch (error) {
-        setMessage(error.message, true);
-      }
-    });
-
-    verifyExistingSession();
-
-    (function () {
-      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      document.addEventListener("click", function (event) {
-        const target = event.target.closest("button");
-        if (!target) return;
-        const rect = target.getBoundingClientRect();
-        const size = Math.max(rect.width, rect.height);
-        const ripple = document.createElement("span");
-        ripple.className = "ripple";
-        ripple.style.width = ripple.style.height = `${size}px`;
-        ripple.style.left = `${event.clientX - rect.left - size / 2}px`;
-        ripple.style.top = `${event.clientY - rect.top - size / 2}px`;
-        target.appendChild(ripple);
-        ripple.addEventListener("animationend", function () { ripple.remove(); });
-      });
-    })();
-  </script>
-</body>
-</html>
+</style>

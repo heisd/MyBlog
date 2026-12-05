@@ -4,9 +4,11 @@
 
 当前线上架构：
 
-- 前端部署在 `Vercel`
-- 后端部署在 `Render`
+- 浏览器打开的页面是 `Vue 3 + Vite` 构建出的前端
+- `Express` 同时提供 API，并托管这份前端构建结果，部署在 `Render`
 - 数据库存储在 `Supabase`
+
+页面外观和文案沿用原来的静态页。Vue 负责路由和挂载；每个页面的样式与交互脚本仍是原来的那一份。地址栏里的路径（`/`、`/projects`、`/project/:id` 等）由 Express 返回同一份 `index.html`，并按路径写入 description、Open Graph 和 canonical，方便搜索引擎抓取。
 
 ## 架构图
 
@@ -14,15 +16,13 @@
 flowchart TD
     U[用户 / 浏览器 / 手机]
     GH[GitHub Repository]
-    VE[Vercel Frontend]
-    RE[Render Backend]
-    DB[(Supabase projects 表)]
+    RE[Render: Express + Vue 构建]
+    DB[(Supabase)]
 
-    U --> VE
-    VE -->|HTTPS /api/projects| RE
-    RE -->|CRUD| DB
+    U --> RE
+    RE -->|页面 HTML + 静态资源| U
+    RE -->|/api| DB
 
-    GH -->|自动部署| VE
     GH -->|自动部署| RE
 ```
 
@@ -31,16 +31,18 @@ flowchart TD
 ```mermaid
 sequenceDiagram
     participant User as 用户
-    participant Frontend as Vercel 前端
-    participant Backend as Render 后端
+    participant Express as Render Express
+    participant Vue as Vue 页面
     participant Supabase as Supabase 数据库
 
-    User->>Frontend: 打开 /projects 或 /admin
-    Frontend->>Backend: 请求 /api/projects
-    Backend->>Supabase: 查询 / 新增 / 更新 / 删除
-    Supabase-->>Backend: 返回数据
-    Backend-->>Frontend: 返回 JSON
-    Frontend-->>User: 渲染页面
+    User->>Express: 打开 /projects 或 /project/:id
+    Express-->>User: 带标题和 OG 的 index.html
+    User->>Vue: 浏览器启动对应页面
+    Vue->>Express: 请求 /api/projects
+    Express->>Supabase: 查询 / 新增 / 更新 / 删除
+    Supabase-->>Express: 返回数据
+    Express-->>Vue: 返回 JSON
+    Vue-->>User: 渲染页面
 ```
 
 ## 项目说明
@@ -59,36 +61,36 @@ sequenceDiagram
 ## 项目结构
 
 ```text
-ClaudeAboutWeb/
-├── index.html
-├── server.js
+MyBlog/
+├── server.js              Express API，并托管前端构建结果
 ├── package.json
+├── Dockerfile             Node 22，构建 frontend 后启动 server.js
 ├── .env.example
-├── vercel.json
 ├── data/
-│   ├── projects.json
+│   ├── projects.json      启动时补种公开项目，不覆盖已有正文
 │   └── projects-import.csv
-└── public/
-    ├── index.html
-    ├── welcome.html
-    ├── projects.html
-    ├── project-detail.html
-    ├── contact.html
-    └── admin.html
+├── public/                图标、收款码等仍可由 Express 直接提供
+└── frontend/
+    ├── index.html         Vite 入口；Express 按路由改写 meta
+    ├── package.json
+    └── src/
+        ├── main.js
+        ├── App.vue
+        ├── router.js
+        └── pages/         各页面的模板、样式和原来的页面脚本
 ```
 
 ## 技术栈
 
+- `Vue 3`（Composition API）+ `Vue Router` + `Vite`
 - `Express`
 - `Supabase`
-- `Vercel`
-- `Render`
-- `HTML / CSS / JavaScript`
+- `Render`（Node 22）
 
 ## 页面路由
 
 - `/`：博客首页
-- `/welcome`：项目欢迎页（点击"项目归档/浏览项目"先进入此过渡页，再进入项目列表）
+- `/welcome`：登录 / 注册（公开项目不经过这一页；登录和注册表单不会同时出现）
 - `/projects`：项目列表页（瀑布流卡片 + 关键词搜索 + 按关键词自动分类的标签筛选）
 - `/project/:id`：项目详情页
 - `/forum`：论坛页（登录用户发表文章 / 帖子并互相讨论）
@@ -100,14 +102,7 @@ ClaudeAboutWeb/
 - `/admin`：后台管理页
 - `/admin-login`：后台登录页
 
-`Vercel` 通过 [`vercel.json`](C:/Users/86151/Desktop/ClaudeCode/ClaudeAboutWeb/vercel.json) 将这些路由重写到静态页面：
-
-- `/projects` -> `/projects.html`
-- `/forum` -> `/forum.html`
-- `/space` -> `/space.html`
-- `/u/:username` -> `/user.html?u=:username`
-- `/admin` -> `/admin.html`
-- `/project/:id` -> `/project-detail.html?id=:id`
+这些路径由 `server.js` 交给 Vue 构建结果，不再改写成独立的 `.html` 文件。未知路径返回带站点样式的 404。站内链接是普通的 `<a href>`，每次打开都是一次完整请求，这样 Express 能为该地址写上对应的 meta，页面样式也不会串到别的路由上。
 
 ## API 端点
 
@@ -202,7 +197,7 @@ ClaudeAboutWeb/
 
 #### 支付与开通（人工收款 + 一键开通）
 
-当前为**人工收款 + 一键开通**的订阅模式（个人微信/支付宝收款码无到账回调，无法纯自动；价格默认 50 元/月，在 `public/welcome.html` 的 `PLANS` 改）：
+当前为**人工收款 + 一键开通**的订阅模式（个人微信/支付宝收款码无到账回调，无法纯自动；价格默认 50 元/月，在 `frontend/src/pages/welcome.js` 的 `PLANS` 改）：
 
 1. 用户登录后在 `/welcome` 扫收款码付款 → 点「我已付款」。
 2. 后端给管理员邮箱（`CONTACT_TO`）发通知邮件，内含一个**一键开通**链接。
@@ -284,7 +279,7 @@ alter table visitors add column if not exists bio text;
 
 ## CORS 跨域配置
 
-前端（Vercel）与后端（Render）不同源，后端通过环境变量 `CORS_ORIGIN` 控制允许访问的前端域名。若页面出现 `Not allowed by CORS`，说明当前访问的域名不在白名单里。
+页面和 API 现在同源，由 Express 一起提供，浏览器打开站点本身不需要跨域。`CORS_ORIGIN` 仍控制其他来源（例如本地 Vite 开发服务器）能不能调用 API。若页面出现 `Not allowed by CORS`，说明当前访问的域名不在白名单里。
 
 - 多个域名用英文逗号隔开，**不要带结尾斜杠**（如 `https://xxx.vercel.app/` 会匹配失败）
 - 匹配**忽略大小写并自动去掉结尾斜杠**，避免常见的格式踩坑
@@ -361,11 +356,23 @@ alter table projects add column if not exists pinned boolean default false;
 
 ## 本地运行
 
-### 1. 安装依赖
+### 1. 安装依赖并构建前端
 
 ```bash
 npm install
+npm run build
 ```
+
+`npm run build` 会安装 `frontend/` 的依赖并执行 Vite 生产构建，结果在 `frontend/dist`。Express 读的就是这个目录。
+
+一边改页面、一边看效果时，开两个终端：
+
+```bash
+npm run dev          # Express API，http://localhost:3000
+npm run dev:web      # Vite，http://localhost:5173 ，/api 会转到 3000
+```
+
+Vite 开发地址只用于改界面。生产构建和 Render 都由 Express 在同一个端口提供页面和 API。
 
 ### 2. 配置环境变量
 
@@ -393,7 +400,7 @@ CONTACT_FROM=your-account@qq.com
 ### 3. 启动服务
 
 ```bash
-node server.js
+npm start
 ```
 
 浏览器访问：
@@ -404,28 +411,24 @@ http://localhost:3000
 
 ## 部署说明
 
-### 前端部署到 Vercel
+站点只部署在 Render。仓库里的 `Dockerfile` 使用 `node:22-slim`：安装依赖、构建 `frontend/`、再执行 `node server.js`。
 
-1. 将项目推送到 GitHub
-2. 在 `Vercel` 中导入仓库
-3. `Application Preset` 选择 `Other`
-4. 部署完成后得到前端域名
-
-### 后端部署到 Render
-
-1. 在 `Render` 中创建 `Web Service`
-2. 连接同一个 GitHub 仓库
-3. 构建命令使用：
+如果 Render 使用的是原生 Node 而不是 Docker，构建命令和启动命令写成：
 
 ```bash
-npm install
+npm install && npm run build
 ```
-
-4. 启动命令使用：
 
 ```bash
-node server.js
+npm start
 ```
+
+### 部署到 Render
+
+1. 在 `Render` 中创建 `Web Service`（已有服务则保持连到 `lqy`）
+2. 连接这个 GitHub 仓库
+3. 使用上面的 Dockerfile，或使用上面的构建 / 启动命令
+4. 环境变量保持现有的 Supabase、管理员和发信配置，不要为这次前端迁移改密钥
 
 5. 在 `Environment Variables` 中添加：
 
@@ -455,7 +458,7 @@ CONTACT_FROM=your-account@qq.com
 
 ## 当前说明
 
-- 前端已经适配线上 `Render` API 地址
+- 前端用 Vue 3 构建，由 Express 在同一域名下提供；页面样式和文案与迁移前的静态页一致
 - 后端已经切换到 `Supabase`
 - `projects.json` 现在主要作为初始数据参考，不再是线上正式数据源
 - 已实际验证后台新增、编辑、删除可以写入 `Supabase`
@@ -516,7 +519,7 @@ GET https://<你的后端域名>.onrender.com/healthz/db
 - **唤醒提示**：重试期间通过 `onWaking` 回调显示「服务器正在唤醒，请稍候…（第 N 次重试）」，而不是直接显示失败；
 - **关键设计**：留言接口 `/api/contact` 会**主动**返回带 JSON 的 `503`（未配置 SMTP）和 `502`（发送失败），这些是有效响应，必须按原样处理。因此重试判定要求「响应体不是 JSON」，避免把这些有效响应误判为冷启动而反复重试、延误 `mailto:` 兜底。
 
-> 实现位置：`/healthz` 在 `server.js`；`fetchWithWake()` 分别内联在 `public/projects.html` 与 `public/contact.html` 的脚本中。
+> 实现位置：`/healthz` 在 `server.js`；`fetchWithWake()` 在 `frontend/src/pages/projects.js` 与 `frontend/src/pages/contact.js`。
 
 ## 后续可优化方向
 

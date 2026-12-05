@@ -1,15 +1,42 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>页面不存在 | Heisd.Stark</title>
-  <meta name="description" content="这个地址在 Heisd.Stark 的个人博客上不存在。">
-  <meta name="robots" content="noindex">
-  <link rel="icon" href="/favicon.ico" sizes="32x32">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <style>
-    :root {
+<script setup>
+import { onBeforeUnmount, onMounted } from "vue";
+import { startPage } from "./not-found.js";
+
+let stop = () => {};
+onMounted(() => {
+  stop = startPage() || (() => {});
+});
+onBeforeUnmount(() => stop());
+</script>
+
+<template>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">Heisd.Stark</a>
+      <nav class="nav">
+        <a href="/">首页</a>
+        <a href="/projects">项目归档</a>
+        <a href="/contact">联系我</a>
+        <a href="/welcome">登录 / 注册</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section class="card">
+      <div class="eyebrow">404</div>
+      <h1>这个页面不存在。</h1>
+      <p>地址可能写错了，或者这篇内容已经挪走。可以回到首页，或者直接看公开项目。</p>
+      <div class="actions">
+        <a class="button button-primary" href="/">回到首页</a>
+        <a class="button button-secondary" href="/projects">看项目</a>
+        <a class="button button-secondary" href="/contact">给我留言</a>
+      </div>
+    </section>
+  </main>
+</template>
+
+<style>
+:root {
       --bg: #f4efe7;
       --paper: rgba(255, 253, 247, 0.92);
       --ink: #1f1f1f;
@@ -89,32 +116,4 @@
     }
     .button-primary { background: #cc6a2d; color: #fff; }
     .button-secondary { background: rgba(255,255,255,0.8); border: 1px solid var(--line); color: var(--ink); }
-  </style>
-</head>
-<body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="/">Heisd.Stark</a>
-      <nav class="nav">
-        <a href="/">首页</a>
-        <a href="/projects">项目归档</a>
-        <a href="/contact">联系我</a>
-        <a href="/welcome">登录 / 注册</a>
-      </nav>
-    </div>
-  </header>
-  <main>
-    <section class="card">
-      <div class="eyebrow">404</div>
-      <h1>这个页面不存在。</h1>
-      <p>地址可能写错了，或者这篇内容已经挪走。可以回到首页，或者直接看公开项目。</p>
-      <div class="actions">
-        <a class="button button-primary" href="/">回到首页</a>
-        <a class="button button-secondary" href="/projects">看项目</a>
-        <a class="button button-secondary" href="/contact">给我留言</a>
-      </div>
-    </section>
-  </main>
-  <script src="/nav-auth.js" defer></script>
-</body>
-</html>
+</style>

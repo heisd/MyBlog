@@ -1,0 +1,5 @@
+/* The page CSS targets body directly. #app must not become an extra box,
+   or the homepage scroll shell and the editor viewport shift. */
+#app {
+  display: contents;
+}
