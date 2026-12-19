@@ -1,3 +1,4 @@
+import { projectTarget } from "../lib/project-login.js";
 export function startPage() {
   const stops = [];
   const docAdd = Document.prototype.addEventListener;
@@ -35,6 +36,19 @@ export function startPage() {
 
     const gate = document.getElementById("gate");
     const entered = document.getElementById("entered");
+    let destination = projectTarget(new URLSearchParams(location.search).get("next"));
+    const projectNotice = document.getElementById("project-notice");
+    projectNotice.hidden = !destination;
+    document.addEventListener("click", event => {
+      const link = event.target.closest('a[href="/projects"]');
+      if (!link || gate.hidden || localStorage.getItem("adminToken") || localStorage.getItem(TOKEN_KEY)) return;
+      event.preventDefault();
+      destination = "/projects";
+      projectNotice.hidden = false;
+      const menu = document.querySelector('[aria-controls="site-menu"][aria-expanded="true"]');
+      if (menu) menu.click();
+      projectNotice.scrollIntoView({ block: "center" });
+    });
     const loginForm = document.getElementById("login-form");
     const registerForm = document.getElementById("register-form");
     const loginMsg = document.getElementById("login-msg");
@@ -198,7 +212,7 @@ export function startPage() {
         if (!res.ok) { setMsg(regMsg, data.message || "注册失败。", "error"); regMsg.scrollIntoView({block:"nearest"}); submitBtn.disabled = false; resetTurnstile("register"); return; }
         localStorage.setItem(TOKEN_KEY, data.token);
         setMsg(regMsg, "注册成功，正在进入…", "success");
-        leaveTo("/");
+        leaveTo(destination || "/");
       } catch {
         setMsg(regMsg, "网络异常，请稍后再试。", "error");
         submitBtn.disabled = false;
@@ -224,7 +238,7 @@ export function startPage() {
         if (!res.ok) { setMsg(loginMsg, data.message || "登录失败。", "error"); submitBtn.disabled = false; resetTurnstile("login"); return; }
         localStorage.setItem(TOKEN_KEY, data.token);
         setMsg(loginMsg, "登录成功，正在进入…", "success");
-        leaveTo("/");
+        leaveTo(destination || "/");
       } catch {
         setMsg(loginMsg, "网络异常，请稍后再试。", "error");
         submitBtn.disabled = false;
@@ -238,7 +252,7 @@ export function startPage() {
       if (!token) return;
       try {
         const res = await fetch(`${API_BASE}/api/access/verify`, { headers: { "X-Access-Token": token } });
-        if (!res.ok) { localStorage.removeItem(TOKEN_KEY); return; }
+        if (!res.ok) { if (res.status === 401) localStorage.removeItem(TOKEN_KEY); return; }
         const data = await res.json();
         let who = data.username ? `已登录：${data.username}（${data.email}）` : `已登录：${data.email}`;
         if (data.member) {

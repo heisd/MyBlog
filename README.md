@@ -90,7 +90,7 @@ MyBlog/
 ## 页面路由
 
 - `/`：博客首页
-- `/welcome`：登录 / 注册（公开项目不经过这一页；登录和注册表单不会同时出现）
+- `/welcome`：登录 / 注册（登录和注册表单不会同时出现）
 - `/projects`：项目列表页（瀑布流卡片 + 关键词搜索 + 按关键词自动分类的标签筛选）
 - `/project/:id`：项目详情页
 - `/forum`：论坛页（登录用户发表文章 / 帖子并互相讨论）
@@ -156,7 +156,7 @@ MyBlog/
 
 ## 访客账号（论坛 / 空间 / 会员）
 
-已发布项目对未登录访客公开：`GET /api/projects` 与 `GET /api/projects/:id` 不需要登录。草稿只对管理员可见。私有仓库链接仍然只返回给会员和管理员。论坛、私信、我的空间、宠物和后台仍要登录。`/welcome` 是注册和登录页，不再挡在公开项目前面。
+项目列表、详情、源码和预览票据均需登录，草稿仅管理员可见。未登录访问项目时进入 `/welcome`，登录或注册成功后返回目标项目。
 
 未登录访问首页会进入登录／注册页，验证成功后回到首页。已有账号继续使用邮箱和密码登录。
 
@@ -199,7 +199,7 @@ MyBlog/
 - **管理员 = 顶级会员**：管理员账号本身拥有全部会员权限（用 AI 助手等），无需给自己开通会员。开放注册前的账号保留私有源码查看权限，自助注册的新账号需开通会员。**管理员登录令牌长期有效、不过期**（如需作废全部管理员令牌，更换 `ADMIN_SESSION_SECRET` 即可）。
 - 后台只为已注册用户授予会员资格或续费。
 - **会员特权**：
-  - **站内只读浏览仓库源码**：详情页「浏览源码（站内只读）」打开站内文件浏览器。公开仓库任何人可看；私有仓库只给已登录的访客或管理员（不要求会员）。后端用服务端 `GITHUB_TOKEN` 拉文件树、文件内容和 HTML 预览资源（`GET /api/projects/:id/repo/tree`、`/repo/file`，以及预览票据）。浏览器**不接触 GitHub、拿不到任何 GitHub 凭证，因此无法 `git clone`**。未登录时私有仓库的 `repoUrl` 会被置空，页面只提示登录。
+  - **站内只读浏览仓库源码**：详情页「浏览源码（站内只读）」打开站内文件浏览器。公开仓库的站内浏览需要登录，私有仓库另行校验访问权限。后端用服务端 `GITHUB_TOKEN` 拉文件树、文件内容和 HTML 预览资源（`GET /api/projects/:id/repo/tree`、`/repo/file`，以及预览票据）。浏览器**不接触 GitHub、拿不到任何 GitHub 凭证，因此无法 `git clone`**。未登录时项目接口返回 401。
     - 说明：GitHub 没有「能看不能 clone」的协作者权限，所以采用站内只读浏览而非把人加进仓库。`GITHUB_TOKEN` 必须能读取这些私有仓库：classic 令牌需要 `repo` 范围（仅 `public_repo` 不够）；fine-grained 令牌要包含每一个私有项目仓库，并授予 **Contents: Read**。Token 账号本身也必须是这些仓库的所有者或协作者。未登录请求不会收到私有文件；已登录但 Token 无权时，接口只说明需要 Contents 读取权限，不回传 Token 或 GitHub 响应正文。
   - 使用**悬浮 AI 助手**（登录后的阅读页右下角）：`POST /api/assistant/chat`，仅会员/管理员可用。回复里的 Markdown（标题、强调、列表、链接、代码）会在气泡里排成可读格式，用户自己的话仍按纯文本显示。模型走 OpenAI 兼容接口，普通问题用 `LLM_MODEL`（默认 `deepseek-flash`），较难的问题用 `LLM_MODEL_HARD`（默认 `deepseek-v4-pro`），两者共用 `LLM_API_KEY` 和 `LLM_BASE_URL`（生产环境为 `https://api.deepseek.com/v1`）。分流在服务端本地完成，简单对话不会先多打一轮分类请求。带每账号每小时限流。会加载助手的页面：首页、关于（/about）、联系、项目列表与详情、论坛、空间、用户主页、私信、宠物。欢迎/登录、后台、编辑器和 404 不加载；未登录不显示按钮。未配置密钥返回 503；上游 401/403 返回密钥无效或过期的提示（不回传服务商响应正文，日志只记 HTTP 状态）；其他上游错误仍是通用的稍后再试。对话按登录身份记在 Supabase，面板里可以打开以往对话继续聊，或另起新对话；未执行迁移时聊天仍可用，但不会保存。详见下文「AI 助手的对话记录」。
 - 后台接口：`GET /api/admin/visitors`（列出用户）、`PATCH /api/admin/visitors/:email`（`{extendMonths}` 授予/续费 / `{revoke:true}` 取消资格）、`DELETE /api/admin/visitors/:email`（删除账号，并删除该邮箱的 AI 对话）。
@@ -370,7 +370,7 @@ alter table projects add column if not exists status text default 'published';
 alter table projects add column if not exists pinned boolean default false;
 ```
 
-- 公开接口 `GET /api/projects` 无需登录，只返回**已发布**项目，且**置顶优先**、再按日期倒序
+- `GET /api/projects` 需要登录，只返回**已发布**项目，且**置顶优先**、再按日期倒序
 - 服务启动时会把 `data/projects.json` 里还没有的项目补进 Supabase（同一个 `id` 或同一个标题已存在则跳过，不覆盖后台改过的正文）。因此部署后会自动出现「智元 X2 教育人形机器人」，不用先登录后台手工新建
 - 后台接口 `GET /api/admin/projects`（需登录）返回**全部**（含草稿）
 - `PATCH /api/projects/:id`（需登录）用于在后台列表快速切换置顶/草稿，无需重传全文

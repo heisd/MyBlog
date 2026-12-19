@@ -1,3 +1,4 @@
+import { projectLoginUrl } from "../lib/project-login.js";
 import { likeButton, bindLikes } from "../lib/like-button.js";
 import x2Diagram from "../components/x2-diagram.html?raw";
 import "../styles/x2.css";
@@ -264,7 +265,8 @@ export function startPage() {
         );
 
         if (result.status === 401) {
-          throw new Error("暂时无法加载公开项目。");
+          window.location.replace(projectLoginUrl());
+          return;
         }
         if (!result.ok) {
           throw new Error("加载项目失败。");

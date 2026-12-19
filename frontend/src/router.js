@@ -1,9 +1,9 @@
 import { createRouter, createWebHistory } from "vue-router";
 
 const routes = [
-  { path: "/", component: () => import("./pages/HomeView.vue"), meta: { authNav: true, assistant: true } },
-  { path: "/projects", component: () => import("./pages/ProjectsView.vue"), meta: { authNav: true, assistant: true } },
-  { path: "/project/:id", component: () => import("./pages/ProjectDetailView.vue"), meta: { authNav: true, assistant: true } },
+  { path: "/", component: () => import("./pages/HomeView.vue"), meta: { requiresLogin: true, authNav: true, assistant: true } },
+  { path: "/projects", component: () => import("./pages/ProjectsView.vue"), meta: { requiresLogin: true, authNav: true, assistant: true } },
+  { path: "/project/:id", component: () => import("./pages/ProjectDetailView.vue"), meta: { requiresLogin: true, authNav: true, assistant: true } },
   { path: "/about", component: () => import("./pages/AboutView.vue"), meta: { authNav: true, assistant: true } },
   { path: "/contact", component: () => import("./pages/ContactView.vue"), meta: { authNav: true, assistant: true } },
   { path: "/welcome", component: () => import("./pages/WelcomeView.vue"), meta: { authNav: true, assistant: false } },
@@ -36,9 +36,9 @@ const router = createRouter({
   },
 });
 
-// Keep public project links reachable while making sign-in the home entry.
+// Check before mounting any page that can show projects.
 router.beforeEach(async to => {
-  if (to.path !== "/") return;
+  if (!to.meta.requiresLogin) return;
   for (const [key, path, header] of [
     ["visitorAccessToken", "access", "X-Access-Token"],
     ["adminToken", "auth", "Authorization"],
@@ -54,7 +54,16 @@ router.beforeEach(async to => {
       if (response.status === 401) localStorage.removeItem(key);
     } catch { /* Keep the session for a retry after a cold start. */ }
   }
-  return { path: "/welcome", replace: true };
+  return { path: "/welcome", query: to.path === "/" ? {} : { next: to.fullPath }, replace: true };
+});
+
+// Drop restored content after a logout in another tab or a back/forward cache restore.
+window.addEventListener("storage", event => {
+  if (router.currentRoute.value.meta.requiresLogin &&
+      (event.key === null || ["visitorAccessToken", "adminToken"].includes(event.key))) location.reload();
+});
+window.addEventListener("pageshow", event => {
+  if (event.persisted && router.currentRoute.value.meta.requiresLogin) location.reload();
 });
 
 export default router;

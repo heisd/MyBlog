@@ -1,3 +1,4 @@
+import { projectLoginUrl } from "../lib/project-login.js";
 import { likeButton, bindLikes } from "../lib/like-button.js";
 import x2Diagram from "../components/x2-diagram.html?raw";
 import "../styles/x2.css";
@@ -179,7 +180,8 @@ export function startPage() {
         });
 
         if (result.status === 401) {
-          throw new Error("暂时无法加载这个项目。");
+          window.location.replace(projectLoginUrl());
+          return;
         }
         if (!result.ok) {
           throw new Error(result.status === 404 ? "项目不存在。" : "加载项目失败。");
@@ -600,7 +602,7 @@ export function startPage() {
       const data = await res.json().catch(() => ({}));
       if (res.status === 401) {
         if (data.code === "LOGIN_REQUIRED") throw new Error(data.message || "登录后才能浏览这个私有仓库的源码。");
-        window.location.href = "/welcome";
+        window.location.replace(projectLoginUrl());
         throw new Error("auth");
       }
       if (!res.ok || !data.ticket) throw new Error(data.message || "preview");
@@ -700,7 +702,7 @@ export function startPage() {
         cvSyncChrome();
         return true;
       }
-      window.location.href = "/welcome";
+      window.location.replace(projectLoginUrl());
       return true;
     }
 
@@ -786,7 +788,7 @@ export function startPage() {
           cvFilesEl.innerHTML = `<div class='cv-loading'>${escapeHtml(data.message || "登录后才能浏览这个私有仓库的源码。")} <a href="/welcome">去登录</a></div>`;
           return;
         }
-        if (res.status === 401) { window.location.href = "/welcome"; return; }
+        if (res.status === 401) { window.location.replace(projectLoginUrl()); return; }
         if (!res.ok) { cvFilesEl.innerHTML = `<div class='cv-loading'>${escapeHtml(data.message || "加载失败")}</div>`; return; }
         cvTitleEl.textContent = data.repo || "源码浏览";
         cvEntries = (data.entries || []).filter((e) => e && e.path);

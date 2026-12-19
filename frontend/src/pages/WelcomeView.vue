@@ -17,9 +17,10 @@ onBeforeUnmount(() => stop());
   <main class="wrap">
     <div class="eyebrow">Project Space</div>
     <h1>欢迎来到 Heisd.Stark</h1>
-    <p class="lead">登录后参与讨论、写文章、查看点赞记录。</p>
+    <p class="lead">登录后查看项目、参与讨论、发布文章。</p>
 
     <div class="auth-card" id="gate">
+      <p id="project-notice" role="status" hidden>请先登录或注册，完成后将自动打开项目。</p>
       <div class="tabs">
         <button type="button" data-tab="login" class="active">登录</button>
         <button type="button" data-tab="register">注册</button>
@@ -163,6 +164,7 @@ onBeforeUnmount(() => stop());
       box-shadow: var(--shadow);
       padding: 22px;
     }
+    #project-notice { margin: 0 0 16px; color: var(--accent-dark); line-height: 1.6; text-align: center; font-weight: 600; }
     .tabs { display: flex; gap: 8px; background: var(--bg); padding: 5px; border-radius: 999px; margin-bottom: 22px; }
     .tabs button {
       flex: 1; border: none; background: none; padding: 10px; border-radius: 999px;

@@ -17,7 +17,7 @@ onBeforeUnmount(() => stop());
     <section class="card">
       <div class="eyebrow">404</div>
       <h1>这个页面不存在。</h1>
-      <p>地址可能写错了，或者这篇内容已经挪走。可以回到首页，或者直接看公开项目。</p>
+      <p>地址可能写错了，或者这篇内容已经挪走。可以回到首页，或者登录后查看项目。</p>
       <div class="actions">
         <a class="button button-primary" href="/">回到首页</a>
         <a class="button button-secondary" href="/projects">看项目</a>

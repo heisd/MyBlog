@@ -142,7 +142,12 @@ export function startPage() {
       var api = (location.hostname === "localhost" || location.hostname === "127.0.0.1")
         ? location.origin
         : "https://myblogbackend-njns.onrender.com";
-      fetch(api + "/api/projects")
+      const headers = {};
+      const viewer = localStorage.getItem("visitorAccessToken");
+      const admin = localStorage.getItem("adminToken");
+      if (viewer) headers["X-Access-Token"] = viewer;
+      if (admin) headers.Authorization = "Bearer " + admin;
+      fetch(api + "/api/projects", { headers })
         .then(function (response) { return response.ok ? response.json() : null; })
         .then(function (list) {
           if (!Array.isArray(list)) return;

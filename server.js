@@ -481,7 +481,7 @@ function verifyVisitorToken(token) {
 }
 
 // 论坛、私信、空间等账号功能要求「访客已登录」或「管理员」其一。
-// 已发布项目的读取不走这里，匿名访客也可以打开。
+
 function requireVisitor(req, res, next) {
   const visitor = verifyVisitorToken((req.get("x-access-token") || "").trim());
   if (visitor) {
@@ -496,12 +496,14 @@ function requireVisitor(req, res, next) {
   return res.status(401).json({ message: "需要登录后才能查看项目", code: "ACCESS_REQUIRED" });
 }
 
-// 公开读取时附上已有身份，用来决定私有仓库链接是否可见；没有身份也放行。
-function attachViewer(req, res, next) {
+// Keep both identities for administrators who also have a visitor session.
+function requireProjectViewer(req, res, next) {
+  res.set("Cache-Control", "private, no-store");
   const visitor = verifyVisitorToken((req.get("x-access-token") || "").trim());
   if (visitor) req.visitor = visitor;
   const admin = verifyAdminToken(readBearerToken(req));
   if (admin) req.adminSession = admin;
+  if (!visitor && !admin) return res.status(401).json({ code: "ACCESS_REQUIRED", message: "请先登录再查看项目。" });
   return next();
 }
 
@@ -687,7 +689,7 @@ async function grantMembershipMonths(email, months) {
 }
 
 // ===== 站内只读源码浏览 =====
-// 公开仓库匿名可读。私有仓库只要求登录（访客令牌或管理员令牌），不要求会员。
+// 站内源码需登录，私有仓库另行校验权限。
 
 function parseGitHubRepo(url) {
   const match = /github\.com[/:]([^/\s]+)\/([^/\s#?]+?)(?:\.git)?\/?$/i.exec(String(url || ""));
@@ -695,8 +697,13 @@ function parseGitHubRepo(url) {
   return { owner: match[1], repo: match[2] };
 }
 
-async function getProjectRepo(id) {
-  const { data, error } = await supabase.from("projects").select("repoUrl").eq("id", id).maybeSingle();
+async function getProjectRepo(id, allowDraft = false) {
+  const query = fields => supabase.from("projects").select(fields).eq("id", id).maybeSingle();
+  let { data, error } = await query("repoUrl,status");
+  if (error && isMissingColumn(error) && /\bstatus\b/i.test(error.message)) {
+    ({ data, error } = await query("repoUrl"));
+  }
+  if (data?.status === "draft" && !allowDraft) return null;
   if (error) {
     if (isMissingColumn(error)) return null;
     throw error;
@@ -815,7 +822,7 @@ async function denyRepoRead(res, desc, req) {
 async function loadRepoForRead(req, res) {
   let repo;
   try {
-    repo = await getProjectRepo(req.params.id);
+    repo = await getProjectRepo(req.params.id, Boolean(req.adminSession));
   } catch (error) {
     console.error("getProjectRepo failed:", error.message);
     res.status(500).json({ message: "读取项目失败。" });
@@ -838,10 +845,10 @@ async function loadRepoForRead(req, res) {
 }
 
 function authorizeRepoPreview(req, res, next) {
-  const visitor = verifyVisitorToken((req.get("x-access-token") || "").trim());
-  if (visitor) req.visitor = visitor;
-  const admin = verifyAdminToken(readBearerToken(req));
-  if (admin) req.adminSession = admin;
+  return requireProjectViewer(req, res, () => checkPreviewAccess(req, res, next));
+}
+
+function checkPreviewAccess(req, res, next) {
   loadRepoForRead(req, res)
     .then((loaded) => {
       if (loaded) next();
@@ -894,7 +901,7 @@ function rememberPreviewBytes(key, bytes) {
 async function previewProjectRepo(projectId) {
   const hit = previewRepoCache.get(projectId);
   if (hit && hit.expires > Date.now()) return hit.repo;
-  const repo = await getProjectRepo(projectId);
+  const repo = await getProjectRepo(projectId, true);
   previewRepoCache.set(projectId, { repo, expires: Date.now() + 5 * 60 * 1000 });
   return repo;
 }
@@ -2597,8 +2604,8 @@ app.post("/api/assistant/chat", requireVisitor, async (req, res) => {
   return res.json(payload);
 });
 
-// 源码浏览：公开仓库匿名可读；私有仓库要先登录（访客或管理员，不要求会员）。
-app.get("/api/projects/:id/repo/tree", attachViewer, async (req, res) => {
+// 源码文件树也走项目登录校验。
+app.get("/api/projects/:id/repo/tree", requireProjectViewer, async (req, res) => {
   const loaded = await loadRepoForRead(req, res);
   if (!loaded) return;
   const { repo, desc } = loaded;
@@ -2635,7 +2642,7 @@ app.get("/api/projects/:id/repo/tree", attachViewer, async (req, res) => {
 });
 
 // 源码浏览：单个文件内容（只读，不提供下载）。私有仓库的正文不会发给未登录请求。
-app.get("/api/projects/:id/repo/file", attachViewer, async (req, res) => {
+app.get("/api/projects/:id/repo/file", requireProjectViewer, async (req, res) => {
   const path = String(req.query.path || "").replace(/^\/+/, "");
   if (!path || path.includes("..")) {
     return res.status(400).json({ message: "路径不合法。" });
@@ -2675,7 +2682,7 @@ app.get("/api/projects/:id/repo/file", attachViewer, async (req, res) => {
   }
 });
 
-// HTML 预览票据：公开仓库可匿名领取；私有仓库必须已登录。票据本身不含会员令牌。
+// HTML 预览票据：登录并通过仓库权限校验后签发。票据本身不含会员令牌。
 registerRepoPreviewRoutes(app, {
   authorize: authorizeRepoPreview,
   githubConfigured: () => Boolean(GITHUB_TOKEN),
@@ -2683,8 +2690,8 @@ registerRepoPreviewRoutes(app, {
   fetchFile: fetchRepoFileBytes,
 });
 
-// 公开列表：匿名可读。仅返回已发布项目，置顶优先，再按日期倒序。
-app.get("/api/projects", attachViewer, async (req, res) => {
+// 登录后读取列表。仅返回已发布项目，置顶优先，再按日期倒序。
+app.get("/api/projects", requireProjectViewer, async (req, res) => {
   try {
     let { data, error } = await supabase
       .from("projects")
@@ -2745,7 +2752,7 @@ app.get("/api/admin/projects", requireAdmin, async (req, res) => {
   }
 });
 
-app.get("/api/projects/:id", attachViewer, async (req, res) => {
+app.get("/api/projects/:id", requireProjectViewer, async (req, res) => {
   try {
     const { data, error } = await supabase
       .from("projects")
@@ -4262,14 +4269,6 @@ function requestOrigin(req) {
   return `${proto}://${host}`;
 }
 
-function absoluteAsset(origin, value) {
-  const raw = String(value || "").trim();
-  if (!raw) return "";
-  if (/^https?:\/\//i.test(raw)) return raw;
-  if (raw.startsWith("/")) return origin + raw;
-  return "";
-}
-
 function upsertMeta(html, attr, key, content) {
   const tag = `<meta ${attr}="${key}" content="${escapeHtmlText(content)}">`;
   const re = new RegExp(`<meta\\s+${attr}=["']${key}["'][^>]*>`, "i");
@@ -4333,16 +4332,6 @@ async function sendSpa(req, res, seo) {
 }
 
 const PUBLIC_PROJECTS_FILE = path.join(ROOT_DIR, "data", "projects.json");
-
-async function readSeedProject(id) {
-  try {
-    const projects = JSON.parse(await fs.readFile(PUBLIC_PROJECTS_FILE, "utf8"));
-    if (!Array.isArray(projects)) return null;
-    return projects.find((item) => item && item.id === id) || null;
-  } catch {
-    return null;
-  }
-}
 
 // 启动时把 data/projects.json 里还没有的公开项目补进 Supabase。
 // 同一个 id 或同一个标题已存在就跳过，避免覆盖后台改过的正文。
@@ -4480,7 +4469,9 @@ async function resolvePageSeo(req) {
   if (pathName === "/projects") {
     return page({
       title: "项目归档 | Heisd.Stark",
-      description: "Heisd.Stark 已发布的机器人与 AI 项目，无需登录即可阅读。当前重点是智元 X2 教育人形机器人。",
+      description: "登录后查看项目归档。",
+      image: `${origin}/favicon.svg`,
+      robots: "noindex, noarchive",
       canonical: `${origin}/projects`,
     });
   }
@@ -4501,7 +4492,7 @@ async function resolvePageSeo(req) {
   if (pathName === "/welcome") {
     return page({
       title: "登录 / 注册 | Heisd.Stark 项目空间",
-      description: "公开项目可以直接看。登录后可以使用论坛、我的空间和会员功能。",
+      description: "登录后查看项目、使用论坛和我的空间。",
       canonical: `${origin}/welcome`,
     });
   }
@@ -4558,37 +4549,12 @@ async function resolvePageSeo(req) {
 
   const projectMatch = pathName.match(/^\/project\/([^/]+)$/);
   if (projectMatch) {
-    const id = projectMatch[1];
-    let title = "项目详情 | Heisd.Stark";
-    let description = "Heisd.Stark 的机器人与 AI 项目。";
-    let cover = image;
-    let robots = "";
-    const applyProjectMeta = (project) => {
-      title = `${project.title} | Heisd.Stark`;
-      description = String(publicX2Copy(project).summary || description).replace(/\s+/g, " ").trim().slice(0, 180);
-      cover = absoluteAsset(origin, project.coverImage) || image;
-    };
-    try {
-      const { data, error } = await supabase
-        .from("projects")
-        .select("id, title, summary, coverImage, status")
-        .eq("id", id)
-        .maybeSingle();
-      if (error) throw error;
-      if (data && data.status !== "draft") applyProjectMeta(data);
-      else robots = "noindex";
-    } catch (error) {
-      console.error("Project page meta failed:", error.message);
-      const seeded = await readSeedProject(id);
-      if (seeded && seeded.status !== "draft") applyProjectMeta(seeded);
-    }
     return page({
-      title,
-      description,
-      canonical: `${origin}/project/${encodeURIComponent(id)}`,
-      image: cover,
-      type: "article",
-      robots,
+      title: "项目详情 | Heisd.Stark",
+      description: "登录后查看项目详情。",
+      canonical: `${origin}${pathName}`,
+      image: `${origin}/favicon.svg`,
+      robots: "noindex, noarchive",
       math: true,
       highlight: true,
     });

@@ -33,17 +33,17 @@ test("a token 404 is a private or missing repo, not a public one", () => {
   assert.equal(fallback.auth, false);
 });
 
-test("public repositories stay readable without a login", () => {
-  assert.equal(repoReadDecision({ visibility: "public", loggedIn: false }), null);
+test("public repositories require login within the project browser", () => {
+  assert.equal(repoReadDecision({ visibility: "public", loggedIn: false }).status, 401);
   assert.equal(repoReadDecision({ visibility: "public", loggedIn: true }), null);
   assert.deepEqual(shapeRepoFields({
     repoUrl: "https://github.com/heisd/lebai",
     visibility: "public",
     loggedIn: false,
   }), {
-    repoUrl: "https://github.com/heisd/lebai",
+    repoUrl: null,
     repoLocked: false,
-    repoLogin: false,
+    repoLogin: true,
   });
 });
 
