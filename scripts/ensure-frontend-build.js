@@ -45,7 +45,13 @@ function ensureFrontendBuild(options = {}) {
   }
 
   console.log("Building Vue frontend into frontend/dist ...");
-  if (force || !fs.existsSync(vitePackage)) {
+  // A cached node_modules can contain Vite but lack newly added font packages.
+  const manifest = require(path.join(frontendDir, "package.json"));
+  const packages = Object.keys({ ...manifest.dependencies, ...manifest.devDependencies });
+  const missing = packages.some(name =>
+    !fs.existsSync(path.join(frontendDir, "node_modules", name, "package.json"))
+  );
+  if (force || missing) {
     // NODE_ENV=production makes npm omit devDependencies. Vite lives there,
     // so this install must opt back into dev packages.
     const installed = run(
