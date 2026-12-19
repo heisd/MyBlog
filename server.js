@@ -88,11 +88,14 @@ function parsePort(value, fallback) {
 
 const CONTACT_TO = process.env.CONTACT_TO || "2284610019@qq.com";
 const SMTP_HOST = process.env.SMTP_HOST || "smtp.qq.com";
-const SMTP_PORT = parsePort(process.env.SMTP_PORT, 465);
+const brevoRelay = SMTP_HOST.toLowerCase() === "smtp-relay.brevo.com";
+const SMTP_PORT = parsePort(process.env.SMTP_PORT, brevoRelay ? 587 : 465);
 const SMTP_SECURE = parseBoolean(process.env.SMTP_SECURE, SMTP_PORT === 465);
 const SMTP_USER = process.env.SMTP_USER;
 const SMTP_PASS = process.env.SMTP_PASS;
-const CONTACT_FROM = process.env.CONTACT_FROM || SMTP_USER;
+const CONTACT_FROM = process.env.CONTACT_FROM || (brevoRelay ? process.env.BREVO_SENDER : SMTP_USER);
+const registrationSMTP = process.env.REGISTRATION_MAIL_TRANSPORT === "smtp" ||
+  Boolean(SMTP_USER && SMTP_PASS);
 
 // Resend（HTTP 邮件 API，走 HTTPS，绕过 Render 免费版对 SMTP 端口的封锁）。
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
@@ -320,11 +323,21 @@ async function sendEmailMessage({ to, subject, text, replyTo }) {
     await sendViaResend({ to, subject, text, replyTo });
     return;
   }
+  return sendViaSMTP({ to, subject, text, replyTo });
+}
+
+async function sendViaSMTP({ to, subject, text, replyTo }) {
   const transporter = await getMailTransporter();
   if (!transporter) {
     throw new Error("Email transport not configured");
   }
   await transporter.sendMail({ from: CONTACT_FROM, to, replyTo, subject, text });
+}
+
+// Registration can use SMTP independently of contact and payment emails.
+function registrationMailConfigured() {
+  if (!registrationSMTP) return emailConfigured();
+  return Boolean(SMTP_USER && SMTP_PASS && CONTACT_FROM);
 }
 
 function emailConfigured() {
@@ -1670,7 +1683,7 @@ app.get("/api/access/config", (req, res) => {
   res.set("Cache-Control", "no-store");
   const config = {
     turnstileSiteKey: TURNSTILE_SITE_KEY || null,
-    emailConfigured: emailConfigured(),
+    emailConfigured: registrationMailConfigured(),
     contactEmail: CONTACT_TO,
   };
   if (!TURNSTILE_SITE_KEY) {
@@ -1831,7 +1844,7 @@ app.post("/api/access/profile", requireVisitor, async (req, res) => {
 app.post("/api/access/send-code", async (req, res) => {
   const email = normalizeEmail(req.body?.email);
   if (!validRegistrationEmail(email)) return res.status(400).json({ message: "请输入有效的 Gmail、Outlook、QQ 或 163 邮箱。" });
-  if (!emailConfigured()) return res.status(503).json({ message: "站点尚未配置邮件服务，请联系站长。" });
+  if (!registrationMailConfigured()) return res.status(503).json({ message: "站点尚未配置邮件服务，请联系站长。" });
   if (!hitWindow(codeRequests, "ip:" + req.ip, 3600000, 20)) {
     return res.status(429).json({ message: "请求过于频繁，请稍后再试。" });
   }
@@ -1840,13 +1853,16 @@ app.post("/api/access/send-code", async (req, res) => {
     return res.status(429).json({ message: "该邮箱请求过于频繁，请稍后再试。" });
   }
   try {
-    const sent = await codes.send(email, code => sendEmailMessage({
+    const deliver = registrationSMTP ? sendViaSMTP : sendEmailMessage;
+    const sent = await codes.send(email, code => deliver({
       to: email, subject: "Heisd.Stark 注册验证码",
       text: `你的注册验证码是 ${code}，10 分钟内有效。请勿转发给他人。如非本人操作，请忽略此邮件。`,
     }));
     if (!sent) return res.status(429).json({ message: "请在上次发送 60 秒后重试。" });
     return res.json({ sent: true });
-  } catch {
+  } catch (error) {
+    // Do not log message bodies, addresses, credentials or raw SMTP responses.
+    console.warn("Registration mail failed", registrationSMTP ? "SMTP" : "HTTP", error.code, error.responseCode);
     return res.status(502).json({ message: "验证码发送失败，请稍后重试或联系站长。" });
   }
 });

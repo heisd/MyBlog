@@ -130,11 +130,11 @@ MyBlog/
 | --- | --- | --- |
 | **Brevo HTTP API（最推荐）** | 配置了 `BREVO_API_KEY` | 走 HTTPS；**验证单个发件邮箱即可给任意收件人发信，无需自有域名**，免费 300 封/天 |
 | Resend HTTP API | 未配 Brevo，配了 `RESEND_API_KEY` | 走 HTTPS；免费版**没验证域名时只能发到你自己账号邮箱** |
-| SMTP（备选） | 都没配，但配了 `SMTP_USER`/`SMTP_PASS` | Render **免费实例已封禁出站 SMTP 端口**，需付费实例才可用 |
+| SMTP（备选） | 都没配，但配了 `SMTP_USER`/`SMTP_PASS` | 需确认部署环境允许出站 SMTP |
 
 > **想给任意访客发信（如留言回执、注册验证码）又不想买域名** → 用 **Brevo**：在 [brevo.com](https://www.brevo.com) 注册 → 验证一个发件邮箱（如你的 QQ 邮箱）→ 创建 API Key 填 `BREVO_API_KEY`，并把 `BREVO_SENDER` 设为该验证过的邮箱。优先级：Brevo > Resend > SMTP。
 
-> ⚠️ **重要**：Render 自 2025-09-26 起，免费 Web 服务封禁了出站 SMTP 端口（25/465/587），所以免费实例上 SMTP 一定连接超时。免费方案请用 Resend。
+> ⚠️ **重要**：Render 自 2025-09-26 起，免费 Web 服务封禁了出站 SMTP 端口（25/465/587），部署前请确认中继服务支持的端口及实例出站策略。
 
 ### 用 Resend（免费）
 
@@ -161,6 +161,13 @@ MyBlog/
 未登录访问首页会进入登录／注册页，验证成功后回到首页。已有账号继续使用邮箱和密码登录。
 
 新用户先完成发信验证，输入收到的 6 位验证码、用户名和密码。已有的空密码记录可通过同一邮箱认领，保留原会员期限。需配置可向外部邮箱发信的 Brevo、Resend 或 SMTP 服务。
+
+### 用 Brevo SMTP 发送注册验证码
+
+在后端部署环境设置 `REGISTRATION_MAIL_TRANSPORT=smtp`、`SMTP_HOST=smtp-relay.brevo.com`、`SMTP_PORT=587` 和 `SMTP_SECURE=false`。587 使用强制 STARTTLS 加密。若 Brevo 提供备用端口 2525 且部署环境允许，可将端口改为 2525。465 使用 `SMTP_SECURE=true`。
+将 Brevo 控制台的 SMTP 登录名、SMTP 密钥、已验证的发件邮箱分别放入 `SMTP_USER`、`SMTP_PASS`、`CONTACT_FROM`。请勿把密钥提交到仓库。修改后重启服务。
+
+同时配置 SMTP 登录名和密码时，验证码优先使用 SMTP。显式选择 smtp 后缺少配置将停止发码。SMTP 发送失败不会改用其他渠道重复发送。留言与支付通知仍按原有顺序选择发信服务。
 
 ### 流程与接口
 
