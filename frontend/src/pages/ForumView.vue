@@ -23,7 +23,7 @@ onBeforeUnmount(() => stop());
       </div>
       <button type="button" class="button button-primary" id="compose-toggle" hidden aria-controls="compose-panel">
         <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><path d="M4 16 17 3l4 4-13 13-5 1zM14 6l4 4"/></svg>
-        发表新帖
+        <span id="compose-label">发表新帖</span>
       </button>
     </section>
 
@@ -64,18 +64,24 @@ onBeforeUnmount(() => stop());
           <input type="text" id="post-title" maxlength="120" placeholder="给你的文章 / 话题起个标题">
         </div>
         <div class="field">
-          <label for="post-content">正文</label>
-          <textarea id="post-content" maxlength="20000" placeholder="在这里写下你的文章或想讨论的内容…"></textarea>
+          <div class="writing-head">
+            <label for="post-content">正文</label>
+            <button type="button" class="forum-text" id="preview-toggle" aria-pressed="false">预览排版</button>
+          </div>
+          <div id="post-preview" class="md-body" hidden></div>
+          <textarea id="post-content" maxlength="20000" placeholder="分享你的想法，支持 Markdown 排版…"></textarea>
         </div>
+        <div class="writing-head writing-note"><span id="draft-state" role="status"></span><span id="write-count">0 / 20000</span></div>
         <div class="form-actions">
           <button type="button" class="button button-primary" id="post-submit">发布</button>
-          <button type="button" class="button button-ghost" id="compose-cancel">取消</button>
-          <span class="msg" id="post-msg"></span>
+          <button type="button" class="button button-ghost" id="compose-cancel">收起</button>
+          <button type="button" class="forum-text" id="draft-clear">清空草稿</button>
+          <span class="msg" id="post-msg" role="status"></span>
         </div>
       </section>
 
       <div class="forum-tools" id="forum-tools" hidden>
-        <h2>全部讨论 <span id="post-total" aria-live="polite"></span></h2>
+        <h2>讨论区 <span id="post-total" aria-live="polite"></span></h2>
         <label class="forum-search">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
           <input type="search" id="post-search" aria-label="搜索标题、摘要或作者" placeholder="搜索标题、摘要或作者">
@@ -85,28 +91,39 @@ onBeforeUnmount(() => stop());
           <option value="replies">回复最多</option>
           <option value="likes">点赞最多</option>
         </select>
+        <div id="forum-filters" role="group" aria-label="筛选讨论">
+          <button type="button" data-scope="all" aria-pressed="true">全部讨论</button>
+          <button type="button" data-scope="mine" aria-pressed="false">我发布的</button>
+          <button type="button" data-scope="liked" aria-pressed="false">我赞过的</button>
+          <button type="button" data-scope="unanswered" aria-pressed="false">待回复</button>
+        </div>
       </div>
       <div id="posts"></div>
+      <p id="forum-limit" class="msg" hidden>搜索和筛选范围为最近发布的 200 篇帖子。</p>
     </section>
 
     <!-- 详情视图 -->
     <section id="detail-view" hidden>
-      <div class="toolbar" style="justify-content:flex-start;">
+      <div class="toolbar discussion-nav">
         <button type="button" class="button button-secondary" id="back-btn">← 返回列表</button>
+        <button type="button" class="forum-text" id="copy-post" aria-live="polite">复制帖子链接</button>
       </div>
       <article class="panel" id="detail-post"></article>
 
-      <section class="panel">
+      <section class="panel" id="discussion" hidden>
+        <div class="writing-head">
         <h3 class="replies-title" id="replies-title">讨论</h3>
+        <button type="button" class="forum-text" id="reply-order" aria-pressed="false">最新在前</button>
+        </div>
         <div id="replies"></div>
 
         <div class="field" style="margin-top:18px;">
-          <label for="reply-content">写下你的回复</label>
+          <div class="writing-head"><label for="reply-content">写下你的回复</label><small id="reply-draft"></small></div>
           <textarea id="reply-content" maxlength="5000" placeholder="参与讨论…" style="min-height:110px;"></textarea>
         </div>
         <div class="form-actions">
           <button type="button" class="button button-primary" id="reply-submit">回复</button>
-          <span class="msg" id="reply-msg"></span>
+          <span class="msg" id="reply-msg" role="status"></span>
         </div>
       </section>
     </section>
@@ -309,5 +326,27 @@ onBeforeUnmount(() => stop());
       .button, .post-card, .like-btn, .like-btn.liked .like-ic { transition: none; animation: none; }
       .button-primary { animation: none; }
       .post-card:hover { transform: none; }
+    }
+
+    #forum-filters { display: flex; gap: clamp(12px, 3vw, 32px); width: 100%; border-bottom: 1px solid var(--line); }
+    #forum-filters button, .forum-text { background: transparent; border: none; color: var(--muted); cursor: pointer; font: 600 .92rem/1.5 var(--font-body); padding: 10px 0; }
+    #forum-filters button { border-bottom: 3px solid transparent; margin-bottom: -1px; }
+    #forum-filters button[aria-pressed=true] { border-color: var(--accent-btn); color: var(--accent-dark); }
+    .forum-text, #forum-filters button:hover { color: var(--accent-dark); }
+    .forum-text:hover { text-decoration: underline; }
+    .forum-page .discussion-nav, .writing-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .writing-note, #reply-draft { color: var(--muted); font-size: .85rem; }
+    #post-preview { background: var(--bg); min-height: 160px; padding: 16px; border-radius: 14px; overflow-wrap: anywhere; }
+    #discussion .replies-title { margin: 0; }
+    #discussion .reply-meta .forum-text { margin-left: auto; }
+    #discussion .reply-body, #detail-post, .forum-page .md-body { overflow-wrap: anywhere; }
+    .forum-page .md-body pre { max-width: 100%; overflow-x: auto; }
+    .forum-page .like-btn.liked .like-ic { color: inherit; }
+    #reply-content, #discussion { scroll-margin-top: 100px; }
+    @media (max-width: 480px) {
+      #forum-filters { gap: 4px; justify-content: space-between; }
+      #forum-filters button { font-size: clamp(.8rem, 3.8vw, .94rem); }
+      .forum-page .detail-head { flex-wrap: wrap; }
+      .forum-page #compose-panel .button { padding-inline: 14px; }
     }
 </style>

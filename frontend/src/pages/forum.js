@@ -1,24 +1,10 @@
+import router from "../router.js";
+import { forumDrafts } from "../lib/forum-drafts.js";
+
 export function startPage() {
   const stops = [];
-  const docAdd = Document.prototype.addEventListener;
-  const docRemove = Document.prototype.removeEventListener;
-  const winAdd = Window.prototype.addEventListener;
-  const winRemove = Window.prototype.removeEventListener;
-  let patched = false;
-  try {
-    document.addEventListener = function (type, fn, opts) {
-      docAdd.call(document, type, fn, opts);
-      stops.push(() => docRemove.call(document, type, fn, opts));
-    };
-    window.addEventListener = function (type, fn, opts) {
-      winAdd.call(window, type, fn, opts);
-      stops.push(() => winRemove.call(window, type, fn, opts));
-    };
-    patched = true;
-  } catch {
-    patched = false;
-  }
-  try {
+  let disposed = false;
+  {
     const API_BASE = "https://myblogbackend-njns.onrender.com";
     const VISITOR_KEY = "visitorAccessToken";
     const ADMIN_KEY = "adminToken";
@@ -111,7 +97,7 @@ export function startPage() {
     const RETRY_DELAYS = [1500, 2500, 4000, 6000, 8000, 10000];
     const COLD = new Set([502, 503, 504]);
     const delay = (ms) => new Promise((r) => setTimeout(r, ms));
-    async function api(path, options = {}, { retries = 6, onWaking } = {}) {
+    async function api(path, options = {}, { retries = options.method && options.method !== "GET" ? 0 : 6, onWaking } = {}) {
       let lastError;
       for (let attempt = 0; ; attempt++) {
         try {
@@ -148,7 +134,7 @@ export function startPage() {
             me = { email: res.data.email, username: res.data.username || null, isAdmin: false };
             return true;
           }
-          localStorage.removeItem(VISITOR_KEY);
+          if (res.status === 401) localStorage.removeItem(VISITOR_KEY);
         }
         if (a) {
           const res = await api("/api/auth/verify", { headers: accessHeaders() });
@@ -156,7 +142,7 @@ export function startPage() {
             me = { email: null, username: res.data.username || "管理员", isAdmin: true };
             return true;
           }
-          localStorage.removeItem(ADMIN_KEY);
+          if (res.status === 401) localStorage.removeItem(ADMIN_KEY);
         }
       } catch {}
       return false;
@@ -191,26 +177,29 @@ export function startPage() {
 
     // ---- 视图切换 ----
     function showList() {
+      revision++;
       currentPostId = null;
       document.getElementById("detail-view").hidden = true;
       document.getElementById("list-view").hidden = false;
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo(0, listScroll);
     }
     function showDetail() {
       document.getElementById("list-view").hidden = true;
       document.getElementById("detail-view").hidden = false;
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo(0, 0);
     }
 
     // 点赞按钮（列表与详情共用）。
     function likeBtnHtml(p) {
-      return `<button type="button" class="like-btn${p.liked ? " liked" : ""}" data-like="${escapeHtml(p.id)}" aria-pressed="${p.liked ? "true" : "false"}" title="点赞">
-        <span class="like-ic" aria-hidden="true">♥</span>点赞 <span class="like-n">${Number(p.likeCount) || 0}</span></button>
+      return `<button type="button" class="like-btn${p.liked ? " liked" : ""}" data-like="${escapeHtml(p.id)}" aria-pressed="${p.liked ? "true" : "false"}" title="${p.liked ? "取消点赞" : "点赞"}">
+        <span class="like-ic" aria-hidden="true">♥</span><span class="like-label">${p.liked ? "已赞" : "点赞"}</span> <span class="like-n">${Number(p.likeCount) || 0}</span></button>
         <span class="like-message" role="status"></span>`;
     }
     function updateLikeButton(btn, liked, count) {
       btn.classList.toggle("liked", !!liked);
       btn.setAttribute("aria-pressed", liked ? "true" : "false");
+      btn.title = liked ? "取消点赞" : "点赞";
+      btn.querySelector(".like-label").textContent = liked ? "已赞" : "点赞";
       const n = btn.querySelector(".like-n");
       if (n) n.textContent = count;
     }
@@ -248,7 +237,7 @@ export function startPage() {
           return;
         }
         syncLike(id, res.data.liked, res.data.likeCount);
-        if (order.value === "likes") renderPosts();
+        if (scope === "liked" || order.value === "likes") renderPosts();
       } catch {
         message.textContent = "网络异常，请刷新确认点赞状态。";
       } finally {
@@ -278,17 +267,38 @@ export function startPage() {
         </article>`;
     }
 
+    const filters = document.getElementById("forum-filters");
+    let scope = "all";
+    function setScope(value) {
+      scope = value;
+      for (const button of filters.querySelectorAll("button")) {
+        button.setAttribute("aria-pressed", String(button.dataset.scope === scope));
+      }
+    }
+    filters.addEventListener("click", event => {
+      const button = event.target.closest("[data-scope]");
+      if (!button) return;
+      setScope(button.dataset.scope);
+      renderPosts();
+    });
     function renderPosts() {
       const query = search.value.trim().toLowerCase();
-      const results = listPosts.filter(p => [p.title, p.authorUsername, p.excerpt]
-        .some(value => (value || "").toLowerCase().includes(query)));
+      const results = listPosts.filter(p => {
+        if (scope === "mine" && !(p.isMine ?? (me.username && p.authorUsername === me.username))) return false;
+        if (scope === "liked" && !p.liked) return false;
+        if (scope === "unanswered" && p.replyCount) return false;
+        return [p.title, p.authorUsername, p.excerpt].some(value => (value || "").toLowerCase().includes(query));
+      });
       if (order.value !== "recent") {
         const field = order.value === "likes" ? "likeCount" : "replyCount";
         results.sort((a, b) => (b[field] || 0) - (a[field] || 0));
       }
       document.getElementById("post-total").textContent = results.length;
+      document.getElementById("forum-limit").hidden = listPosts.length < 200;
       postsEl.innerHTML = results.length ? results.map(postCardHtml).join("")
-        : `<div class="empty">${query ? "没有匹配的帖子，试试其他关键词。" : "还没有帖子，来发表第一篇吧。"}</div>`;
+        : `<div class="empty">${query ? "没有匹配的帖子，试试其他关键词。" : ({
+          all: "还没有帖子，来发表第一篇吧。", mine: "还没有发布过帖子。", liked: "还没有赞过这里的帖子。", unanswered: "暂时没有待回复的帖子。"
+        })[scope]}</div>`;
     }
     search.addEventListener("input", renderPosts);
     order.addEventListener("change", renderPosts);
@@ -312,14 +322,56 @@ export function startPage() {
         document.getElementById("forum-tools").hidden = false;
         renderPosts();
       } catch (error) {
-        wrap.innerHTML = `<div class="error">${escapeHtml(error.message)}</div>`;
+        wrap.innerHTML = `<div class="error">${escapeHtml(error.message)} <button class="forum-text" type="button">重新加载</button></div>`;
+        wrap.querySelector("button").onclick = loadPosts;
       }
     }
 
+    let drafts;
+    const titleInput = document.getElementById("post-title");
+    const bodyInput = document.getElementById("post-content");
+    const replyInput = document.getElementById("reply-content");
+    const preview = document.getElementById("post-preview");
+    const previewToggle = document.getElementById("preview-toggle");
+    function updateDraft() {
+      const title = titleInput.value, content = bodyInput.value;
+      document.getElementById("draft-state").textContent = drafts.save(null, title, content);
+      document.getElementById("write-count").textContent = content.length + " / 20000";
+      document.getElementById("compose-label").textContent = title || content ? "继续写帖" : "发表新帖";
+    }
+    function showPreview(active) {
+      preview.hidden = !active;
+      bodyInput.hidden = active;
+      previewToggle.setAttribute("aria-pressed", String(active));
+      previewToggle.textContent = active ? "继续编辑" : "预览排版";
+      preview.innerHTML = active ? mdToSafeHtml(bodyInput.value) || "还没有正文。" : "";
+    }
+    function clearDraft() {
+      titleInput.value = bodyInput.value = "";
+      showPreview(false);
+      updateDraft();
+    }
+    titleInput.addEventListener("input", updateDraft);
+    bodyInput.addEventListener("input", updateDraft);
+    previewToggle.addEventListener("click", () => showPreview(preview.hidden));
+    document.getElementById("draft-clear").addEventListener("click", () => {
+      if ((titleInput.value || bodyInput.value) && confirm("清空当前帖子的标题和正文？")) clearDraft();
+    });
+    function saveReply() {
+      if (currentPostId) document.getElementById("reply-draft").textContent = drafts.save(currentPostId, "", replyInput.value);
+    }
+    replyInput.addEventListener("input", saveReply);
+    replyInput.addEventListener("keydown", event => {
+      if (event.key === "Enter" && !event.isComposing && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        document.getElementById("reply-submit").click();
+      }
+    });
+
     // ---- 发帖 ----
     async function submitPost() {
-      const title = document.getElementById("post-title").value.trim();
-      const content = document.getElementById("post-content").value.trim();
+      const title = titleInput.value.trim();
+      const content = bodyInput.value.trim();
       const msg = document.getElementById("post-msg");
       const btn = document.getElementById("post-submit");
       if (!title) { setMsg(msg, "请填写标题。", "error"); return; }
@@ -335,8 +387,8 @@ export function startPage() {
           setMsg(msg, "请先设置用户名。", "error"); btn.disabled = false; showUsernameGate(true); return;
         }
         if (!res.ok) { setMsg(msg, (res.data && res.data.message) || "发布失败。", "error"); btn.disabled = false; return; }
-        document.getElementById("post-title").value = "";
-        document.getElementById("post-content").value = "";
+        if (titleInput.value.trim() === title && bodyInput.value.trim() === content) clearDraft();
+        setScope("all");
         setMsg(msg, "");
         document.getElementById("compose-panel").hidden = true;
         btn.disabled = false;
@@ -380,64 +432,109 @@ export function startPage() {
           <div class="reply-meta">
             ${authorChip(r.authorUsername)}${petBadge(r.authorUsername)}
             <span>${escapeHtml(fmtDate(r.createdAt))}</span>
+            <button class="forum-text" type="button" data-mention="${escapeHtml(r.authorUsername)}">回复</button>
             ${r.canDelete ? `<button type="button" class="button button-ghost button-danger" data-del-reply="${escapeHtml(r.id)}" style="padding:2px 8px;">删除</button>` : ""}
           </div>
           <p class="reply-body">${escapeHtml(r.content)}</p>
         </div>`;
     }
 
-    async function openPost(id) {
-      currentPostId = id;
-      showDetail();
+    const discussion = document.getElementById("discussion");
+    const replyOrder = document.getElementById("reply-order");
+    const copyButton = document.getElementById("copy-post");
+    let threadReplies = [];
+    let revision = 0;
+    let listScroll = 0;
+    function renderReplies() {
+      const latest = replyOrder.getAttribute("aria-pressed") === "true";
+      const rows = latest ? [...threadReplies].reverse() : threadReplies;
+      replyOrder.hidden = rows.length < 2;
+      replyOrder.textContent = latest ? "最早在前" : "最新在前";
+      document.getElementById("replies-title").textContent = `讨论（${rows.length}）`;
+      document.getElementById("replies").innerHTML = rows.length ? rows.map(replyHtml).join("") : '<div class="empty">还没有回复，来聊聊你的看法。</div>';
+    }
+    replyOrder.addEventListener("click", () => {
+      replyOrder.setAttribute("aria-pressed", String(replyOrder.getAttribute("aria-pressed") !== "true"));
+      renderReplies();
+    });
+    copyButton.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(location.href);
+        copyButton.textContent = "链接已复制";
+      } catch { window.prompt("复制帖子链接", location.href); }
+    });
+
+    async function openPost(id, refresh = false) {
+      const request = ++revision;
       const postEl = document.getElementById("detail-post");
-      const repliesEl = document.getElementById("replies");
-      postEl.innerHTML = `<div class="loading">正在加载…</div>`;
-      repliesEl.innerHTML = "";
+      if (!refresh) {
+        currentPostId = id;
+        showDetail();
+        copyButton.textContent = "复制帖子链接";
+        discussion.hidden = true;
+        replyInput.value = drafts.read(id).content || "";
+        saveReply();
+        setMsg(document.getElementById("reply-msg"), "");
+        postEl.innerHTML = '<div class="loading">正在加载…</div>';
+      }
       try {
         const res = await api("/api/forum/posts/" + encodeURIComponent(id), { headers: accessHeaders() });
+        if (disposed || request !== revision) return;
         if (res.status === 401) { window.location.href = "/welcome"; return; }
-        if (res.status === 404) { postEl.innerHTML = `<div class="error">帖子不存在或已被删除。</div>`; return; }
-        if (!res.ok) throw new Error((res.data && res.data.message) || "加载失败。");
-        if (currentPostId !== id) return;
-        authorsMap = { ...authorsMap, ...res.data.authors };
-        postEl.innerHTML = detailPostHtml(res.data.post);
-        const replies = res.data.replies || [];
-        const listed = listPosts.find(item => item.id === id);
-        if (listed && listed.replyCount !== replies.length) {
-          listed.replyCount = replies.length;
-          renderPosts();
+        if (res.status === 404) {
+          discussion.hidden = true;
+          postEl.innerHTML = '<div class="error">帖子不存在或已被删除。</div>';
+          return;
         }
-        if (!pendingLikes.has(id)) syncLike(id, res.data.post.liked, res.data.post.likeCount);
-        document.getElementById("replies-title").textContent = `讨论（${replies.length}）`;
-        repliesEl.innerHTML = replies.length ? replies.map(replyHtml).join("") : `<div class="empty">还没有回复，来抢沙发。</div>`;
+        if (!res.ok) throw new Error(res.data?.message || "加载失败。");
+        authorsMap = { ...authorsMap, ...res.data.authors };
+        const listed = listPosts.find(item => item.id === id);
+        const post = res.data.post;
+        postEl.innerHTML = detailPostHtml(post);
+        threadReplies = res.data.replies || [];
+        if (listed) listed.replyCount = threadReplies.length;
+        if (!pendingLikes.has(id)) syncLike(id, post.liked, post.likeCount);
+        renderPosts();
+        discussion.hidden = false;
+        renderReplies();
       } catch (error) {
-        postEl.innerHTML = `<div class="error">${escapeHtml(error.message)}</div>`;
+        if (disposed || request !== revision) return;
+        if (refresh) setMsg(document.getElementById("reply-msg"), "讨论未能刷新，请重新打开帖子。", "error");
+        else {
+          postEl.innerHTML = `<div class="error">${escapeHtml(error.message)} <button class="forum-text" type="button">重新加载</button></div>`;
+          postEl.querySelector("button").onclick = () => openPost(id);
+        }
       }
     }
 
     async function submitReply() {
-      if (!currentPostId) return;
-      const ta = document.getElementById("reply-content");
+      const id = currentPostId;
+      if (!id || discussion.hidden) return;
+      const ta = replyInput;
       const msg = document.getElementById("reply-msg");
       const btn = document.getElementById("reply-submit");
       const content = ta.value.trim();
       if (!content) { setMsg(msg, "请填写回复内容。", "error"); return; }
       btn.disabled = true; setMsg(msg, "正在提交…");
       try {
-        const res = await api("/api/forum/posts/" + encodeURIComponent(currentPostId) + "/replies", {
+        const res = await api("/api/forum/posts/" + encodeURIComponent(id) + "/replies", {
           method: "POST", headers: accessHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({ content }),
         });
+        if (res.ok && drafts.read(id).content?.trim() === content) drafts.save(id, "", "");
+        if (id !== currentPostId) return;
         if (res.status === 401) { window.location.href = "/welcome"; return; }
         if (res.status === 403 && res.data && res.data.code === "USERNAME_REQUIRED") {
-          setMsg(msg, "请先设置用户名。", "error"); btn.disabled = false; showList(); showUsernameGate(true); return;
+          setMsg(msg, "请先设置用户名。", "error"); btn.disabled = false; router.replace("/forum"); showUsernameGate(true); return;
         }
         if (!res.ok) { setMsg(msg, (res.data && res.data.message) || "回复失败。", "error"); btn.disabled = false; return; }
-        ta.value = ""; setMsg(msg, "");
-        btn.disabled = false;
-        await openPost(currentPostId);
+        if (ta.value.trim() === content) ta.value = "";
+        saveReply();
+        setMsg(msg, "回复已发布。", "success");
+        await openPost(id, true);
       } catch {
-        setMsg(msg, "网络异常，请稍后再试。", "error");
+        if (id === currentPostId) setMsg(msg, "网络异常，请刷新确认回复是否发布。", "error");
+      } finally {
         btn.disabled = false;
       }
     }
@@ -447,16 +544,18 @@ export function startPage() {
       try {
         const res = await api("/api/forum/posts/" + encodeURIComponent(id), { method: "DELETE", headers: accessHeaders() });
         if (!res.ok) { alert((res.data && res.data.message) || "删除失败。"); return; }
-        showList();
+        drafts.save(id, "", "");
+        if (currentPostId === id) await router.replace("/forum");
         await loadPosts();
       } catch { alert("网络异常，请稍后再试。"); }
     }
     async function deleteReply(id) {
+      const thread = currentPostId;
       if (!confirm("确定删除这条回复吗？")) return;
       try {
         const res = await api("/api/forum/replies/" + encodeURIComponent(id), { method: "DELETE", headers: accessHeaders() });
         if (!res.ok) { alert((res.data && res.data.message) || "删除失败。"); return; }
-        await openPost(currentPostId);
+        if (thread === currentPostId) await openPost(thread, true);
       } catch { alert("网络异常，请稍后再试。"); }
     }
 
@@ -472,7 +571,10 @@ export function startPage() {
       setMsg(document.getElementById("post-msg"), "");
     });
     document.getElementById("post-submit").addEventListener("click", submitPost);
-    document.getElementById("back-btn").addEventListener("click", showList);
+    document.getElementById("back-btn").addEventListener("click", () => {
+      if (history.state?.back === "/forum") router.back();
+      else router.replace("/forum");
+    });
     document.getElementById("reply-submit").addEventListener("click", submitReply);
 
     document.getElementById("posts").addEventListener("click", (e) => {
@@ -482,7 +584,8 @@ export function startPage() {
       const card = e.target.closest(".post-card");
       if (!card || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
-      openPost(card.dataset.id);
+      listScroll = window.scrollY;
+      router.push({ path: "/forum", query: { post: card.dataset.id } });
     });
     document.getElementById("detail-post").addEventListener("click", (e) => {
       const likeBtn = e.target.closest("[data-like]");
@@ -491,6 +594,16 @@ export function startPage() {
       if (delBtn) deletePost(delBtn.getAttribute("data-del-post"));
     });
     document.getElementById("replies").addEventListener("click", (e) => {
+      const mention = e.target.closest("[data-mention]");
+      if (mention) {
+        const name = mention.dataset.mention;
+        if (name && replyInput.value.length + name.length + 2 <= replyInput.maxLength) {
+          replyInput.setRangeText("@" + name + " ", replyInput.selectionEnd, replyInput.selectionEnd, "end");
+          saveReply();
+        }
+        replyInput.focus();
+        return;
+      }
       const delBtn = e.target.closest("[data-del-reply]");
       if (delBtn) deleteReply(delBtn.getAttribute("data-del-reply"));
     });
@@ -498,6 +611,7 @@ export function startPage() {
     // ---- 初始化 ----
     (async function init() {
       const ok = await loadSession();
+      if (disposed) return;
       document.getElementById("checking").hidden = true;
       if (!ok) {
         // 未登录：只显示登录门禁，不渲染论坛内容。
@@ -506,21 +620,26 @@ export function startPage() {
       }
       document.getElementById("forum-main").hidden = false;
       // 已登录但还没用户名 → 先引导设置；否则可发帖。
+      drafts = forumDrafts(me.isAdmin ? "admin" : me.email || me.username);
+      const draft = drafts.read(null);
+      titleInput.value = draft.title || "";
+      bodyInput.value = draft.content || "";
+      updateDraft();
       showUsernameGate(!me.username);
       await loadPosts();
+      if (disposed) return;
       // 支持从主页/链接直接打开某帖：/forum?post=<id>
       const wantPost = new URLSearchParams(location.search).get("post");
       if (wantPost) openPost(wantPost);
+      stops.push(router.afterEach((to, from, failure) => {
+        if (failure || to.path !== "/forum" || from.path !== "/forum") return;
+        if (typeof to.query.post === "string" && to.query.post) openPost(to.query.post);
+        else showList();
+      }));
     })();
-  } finally {
-    if (patched) {
-      delete document.addEventListener;
-      delete window.addEventListener;
-    }
   }
   return () => {
-    for (const stop of stops) {
-      try { stop(); } catch { /* listener already gone */ }
-    }
+    disposed = true;
+    for (const stop of stops) stop();
   };
 }

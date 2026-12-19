@@ -2991,6 +2991,7 @@ app.put("/api/projects/:id/like", requireVisitor, async (req, res) => {
 
 // 帖子列表（含每帖回复数）。倒序，最多 200 条。
 app.get("/api/forum/posts", requireVisitor, async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
   try {
     // 公开论坛仅展示「已发布」帖子；草稿只在作者的「我的空间」可见。
     let { data, error } = await supabase
@@ -3047,6 +3048,7 @@ app.get("/api/forum/posts", requireVisitor, async (req, res) => {
         authorUsername: p.author_username,
         title: p.title,
         excerpt: makeExcerpt(p.content),
+        isMine: Boolean(me && (me.email ? me.email === p.author_email : me.isAdmin && !p.author_email && me.username === p.author_username)),
         createdAt: p.created_at,
         updatedAt: p.updated_at,
         replyCount: counts[p.id] || 0,
@@ -3063,6 +3065,7 @@ app.get("/api/forum/posts", requireVisitor, async (req, res) => {
 
 // 帖子详情 + 全部回复。
 app.get("/api/forum/posts/:id", requireVisitor, async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
   try {
     const me = await getForumActor(req);
     const post = await findVisiblePost(supabase, req.params.id, me);

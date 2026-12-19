@@ -21,7 +21,8 @@ const routes = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
-  scrollBehavior(to) {
+  scrollBehavior(to, from) {
+    if (to.path === "/forum" && from.path === "/forum") return false;
     if (to.hash) {
       return new Promise((resolve) => {
         requestAnimationFrame(() => {
