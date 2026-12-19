@@ -113,3 +113,12 @@ export function summaryHtml(text) {
 export function usesX2Diagram(project) {
   return project.id === "zhiyuan-x2-edu-humanoid" || /(?:^|\/)x2-cover\.svg(?:$|\?)/.test(project.coverImage || "");
 }
+
+// Only shorten the original seed copy. Keep author edits and the detail page intact.
+export function cardSummaryHtml(project) {
+  if (project.id === "zhiyuan-x2-edu-humanoid" &&
+      project.summary === "教育场景下的人形机器人：网页控制台通过 HTTP 连接 SoC0 运动、SoC1 智能体与 SoC2 语音。运动和语音已有代码。动作在人监督下进行并保留急停，不做无人值守自主导航。") {
+    return '<span class="phrase">通过网页调试动作和语音。</span><span class="phrase">演示需专人看护，</span><span class="phrase">可随时急停。</span><span class="phrase">不支持无人值守导航。</span>';
+  }
+  return summaryHtml(project.summary);
+}

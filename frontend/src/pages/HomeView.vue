@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted } from "vue";
 import { startPage } from "./home.js";
 import SiteHeader from "../components/SiteHeader.vue";
 import SiteFooter from "../components/SiteFooter.vue";
+import HomeBackdrop from "../components/HomeBackdrop.vue";
 
 import x2Diagram from "../components/x2-diagram.html?raw";
 import "../styles/x2.css";
@@ -17,6 +18,7 @@ onBeforeUnmount(() => stop());
 <template>
   <SiteHeader :overlay="false" />
 
+  <HomeBackdrop />
   <div class="page-scroll">
   <main id="top">
     <section class="section hero">
@@ -319,6 +321,7 @@ onBeforeUnmount(() => stop());
     }
 
     .page-scroll {
+      position: relative;
       flex: 1 1 auto;
       min-height: 0;
       overflow: auto;

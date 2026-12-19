@@ -158,6 +158,8 @@ onBeforeUnmount(() => stop());
     .nav { display: flex; gap: 16px; flex-wrap: wrap; }
     .nav a { color: var(--muted); text-decoration: none; font-size: 0.96rem; font-weight: 700; }
     .nav a:hover { color: var(--accent-dark); }
+    body:has(.space-page) { display: flex; flex-direction: column; min-height: 100dvh; }
+    .wrap.space-page { flex: 1 0 auto; width: 100%; }
     .wrap { max-width: 1000px; margin: 0 auto; padding: 40px 24px 80px; }
     .space-intro {
       display: flex;
