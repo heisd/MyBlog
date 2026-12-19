@@ -73,7 +73,7 @@ onBeforeUnmount(() => stop());
       font-family: var(--font-body);
       color: var(--ink);
       background:
-        radial-gradient(circle at top left, rgba(204,106,45,0.14), transparent 22%),
+        radial-gradient(circle at top left, color-mix(in srgb, var(--accent) 14%, transparent), transparent 22%),
         radial-gradient(circle at bottom right, rgba(142,67,23,0.08), transparent 24%),
         linear-gradient(180deg, #f8f4ed 0%, var(--bg) 100%);
       min-height: 100vh;
@@ -97,12 +97,12 @@ onBeforeUnmount(() => stop());
       text-underline-offset: 3px;
       margin-bottom: 22px;
       padding: 6px 12px 6px 0;
-      background: linear-gradient(#f7f3ec, #f7f3ec) padding-box;
+      background: linear-gradient(var(--card), var(--card)) padding-box;
       transition: color 160ms ease, transform 160ms ease;
     }
     .back:hover { color: var(--accent-dark); transform: translateX(-4px); }
     .back:focus-visible {
-      outline: 3px solid rgba(204, 106, 45, 0.45);
+      outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
       outline-offset: 3px;
     }
     .content h1,
@@ -121,7 +121,7 @@ onBeforeUnmount(() => stop());
     }
     article {
       background: var(--paper);
-      border: 1px solid rgba(229, 219, 207, 0.96);
+      border: 1px solid var(--line);
       border-radius: 26px;
       padding: 40px;
       box-shadow: var(--shadow);
@@ -148,14 +148,14 @@ onBeforeUnmount(() => stop());
       align-items: center;
       padding: 6px 14px;
       border-radius: 999px;
-      background: rgba(204,106,45,0.14);
+      background: color-mix(in srgb, var(--accent) 14%, transparent);
       color: var(--accent-dark);
       font-size: 0.86rem;
       font-weight: 700;
       text-decoration: none;
       transition: background-color 150ms ease, transform 150ms ease;
     }
-    .tag:hover { background: rgba(204,106,45,0.24); transform: translateY(-1px); }
+    .tag:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); transform: translateY(-1px); }
     .summary {
       font-size: 1.1rem;
       line-height: 1.85;
@@ -220,7 +220,7 @@ onBeforeUnmount(() => stop());
     .cv-close { margin-left: auto; border: none; background: none; font-size: 24px; line-height: 1; color: var(--muted); cursor: pointer; }
     .cv-main { flex: 1; display: grid; grid-template-columns: 280px 1fr; min-height: 0; }
     .cv-side { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; background: #f8f4ed; }
-    .cv-side input { margin: 12px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: #fffefb; }
+    .cv-side input { margin: 12px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: var(--card); }
     .cv-side input:focus { outline: none; border-color: var(--accent); }
     .cv-files { flex: 1; overflow-y: auto; padding: 8px; }
     .cv-row {
@@ -249,7 +249,7 @@ onBeforeUnmount(() => stop());
     .cv-path { flex: 1; min-width: 0; padding: 10px 16px; color: var(--muted); font-family: "SFMono-Regular", Consolas, monospace; font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .cv-modes {
       display: flex; flex: none; margin: 0 10px 0 auto; padding: 2px;
-      border: 1px solid var(--line); border-radius: 999px; background: #fffefb;
+      border: 1px solid var(--line); border-radius: 999px; background: var(--card);
     }
     .cv-modes[hidden] { display: none !important; }
     .cv-mode {
@@ -335,7 +335,7 @@ onBeforeUnmount(() => stop());
       font-size: 0.92rem;
     }
     .content code {
-      background: rgba(204,106,45,0.1);
+      background: color-mix(in srgb, var(--accent) 10%, transparent);
       padding: 2px 6px;
       border-radius: 6px;
       font-family: "SFMono-Regular", Consolas, monospace;
@@ -388,7 +388,7 @@ onBeforeUnmount(() => stop());
       gap: 8px;
       padding: 20px 24px;
       background: var(--card);
-      border: 1px solid rgba(229, 219, 207, 0.96);
+      border: 1px solid var(--line);
       border-radius: 20px;
       text-decoration: none;
       color: var(--ink);
@@ -434,7 +434,7 @@ onBeforeUnmount(() => stop());
       height: 4px;
       width: 0;
       background: linear-gradient(90deg, #cc6a2d, #e0883f);
-      box-shadow: 0 0 8px rgba(204, 106, 45, 0.5);
+      box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 50%, transparent);
       z-index: 40;
       transition: width 90ms linear;
     }
@@ -447,7 +447,7 @@ onBeforeUnmount(() => stop());
       overflow-y: auto;
       padding: 16px 14px 16px 16px;
       background: var(--paper);
-      border: 1px solid rgba(229, 219, 207, 0.96);
+      border: 1px solid var(--line);
       border-radius: 16px;
       box-shadow: var(--shadow);
       display: none;
@@ -471,10 +471,10 @@ onBeforeUnmount(() => stop());
       border-left: 2px solid transparent;
       transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
     }
-    .toc-link:hover { color: var(--accent-dark); background: rgba(204, 106, 45, 0.08); }
+    .toc-link:hover { color: var(--accent-dark); background: color-mix(in srgb, var(--accent) 8%, transparent); }
     .toc-link.active {
       color: var(--accent-dark);
-      background: rgba(204, 106, 45, 0.12);
+      background: color-mix(in srgb, var(--accent) 12%, transparent);
       border-left-color: var(--accent);
       font-weight: 700;
     }
@@ -490,15 +490,15 @@ onBeforeUnmount(() => stop());
       padding: 12px 18px;
       border-radius: 999px;
       border: none;
-      background: #9a4516;
+      background: var(--accent-btn);
       color: #fff;
       font: inherit;
       font-weight: 700;
       cursor: pointer;
-      box-shadow: 0 10px 26px rgba(204, 106, 45, 0.45);
+      box-shadow: 0 10px 26px color-mix(in srgb, var(--accent) 45%, transparent);
       transition: transform 150ms ease, box-shadow 150ms ease;
     }
-    .toc-fab:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(204, 106, 45, 0.5); }
+    .toc-fab:hover { transform: translateY(-2px); box-shadow: 0 14px 30px color-mix(in srgb, var(--accent) 50%, transparent); }
     .toc-fab:active { transform: translateY(0) scale(0.97); }
     .toc-backdrop {
       position: fixed;

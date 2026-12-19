@@ -96,7 +96,7 @@ onBeforeUnmount(() => {
       font-family: var(--font-body);
       color: var(--ink);
       background:
-        radial-gradient(circle at top left, rgba(204,106,45,0.14), transparent 22%),
+        radial-gradient(circle at top left, color-mix(in srgb, var(--accent) 14%, transparent), transparent 22%),
         radial-gradient(circle at bottom right, rgba(142,67,23,0.08), transparent 24%),
         linear-gradient(180deg, #f8f4ed 0%, var(--bg) 100%);
       min-height: 100vh;
@@ -190,7 +190,7 @@ onBeforeUnmount(() => {
 
     .panel {
       background: var(--paper);
-      border: 1px solid rgba(229, 219, 207, 0.96);
+      border: 1px solid var(--line);
       border-radius: 26px;
       box-shadow: var(--shadow);
       padding: 30px;
@@ -230,7 +230,7 @@ onBeforeUnmount(() => {
       padding: 13px 15px;
       border: 1px solid var(--line);
       border-radius: 14px;
-      background: #fffefb;
+      background: var(--card);
       color: var(--ink);
       font-family: inherit;
       font-size: 1rem;
@@ -241,7 +241,7 @@ onBeforeUnmount(() => {
     .field textarea:focus {
       outline: none;
       border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(204,106,45,0.14);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
     }
 
     .field textarea {
@@ -300,7 +300,7 @@ onBeforeUnmount(() => {
     }
 
     .button:focus-visible {
-      outline: 3px solid rgba(204, 106, 45, 0.45);
+      outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
       outline-offset: 3px;
     }
 
@@ -371,14 +371,14 @@ onBeforeUnmount(() => {
     }
 
     .status.error {
-      background: rgba(204, 106, 45, 0.12);
-      border: 1px solid rgba(204, 106, 45, 0.4);
+      background: color-mix(in srgb, var(--accent) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
       color: var(--accent-dark);
     }
 
     .status.info {
-      background: rgba(204, 106, 45, 0.08);
-      border: 1px solid rgba(204, 106, 45, 0.28);
+      background: color-mix(in srgb, var(--accent) 8%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
       color: var(--accent-dark);
     }
 

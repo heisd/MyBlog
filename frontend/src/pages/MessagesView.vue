@@ -14,7 +14,7 @@ onBeforeUnmount(() => stop());
 <template>
   <SiteHeader />
 
-  <main class="wrap">
+  <main class="wrap interior-page">
     <section class="panel" id="auth-gate" hidden>
       <h2>请先登录账号</h2>
       <p class="msg">收发私信需要先登录。</p>
@@ -28,11 +28,11 @@ onBeforeUnmount(() => stop());
 
     <div id="dm-main" hidden>
       <h1>私信</h1>
-      <p class="lead">和站内用户一对一交流。在用户主页点「私信」也可发起会话。</p>
+      <p class="lead">与互相关注的朋友一对一交流。</p>
       <div class="dm-layout">
         <aside class="conv-list" id="conv-list"></aside>
         <section class="thread" id="thread">
-          <div class="placeholder" id="thread-placeholder">选择左侧的一个会话，或从用户主页发起私信。</div>
+          <div class="placeholder" id="thread-placeholder">选择会话查看消息，或前往用户主页发起私信。</div>
         </section>
       </div>
     </div>
@@ -48,7 +48,7 @@ onBeforeUnmount(() => stop());
     }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: var(--font-body); color: var(--ink); min-height: 100vh;
-      background: radial-gradient(circle at top left, rgba(204,106,45,0.14), transparent 22%),
+      background: radial-gradient(circle at top left, color-mix(in srgb, var(--accent) 14%, transparent), transparent 22%),
         radial-gradient(circle at bottom right, rgba(142,67,23,0.08), transparent 24%),
         linear-gradient(180deg, #f8f4ed 0%, var(--bg) 100%); }
     .topbar { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(12px);
@@ -60,7 +60,7 @@ onBeforeUnmount(() => stop());
     .nav a { color: var(--muted); text-decoration: none; font-size: 0.96rem; font-weight: 700; }
     .nav a:hover { color: var(--accent-dark); }
     .wrap { max-width: 1000px; margin: 0 auto; padding: 30px 24px 60px; }
-    .panel { background: var(--card); border: 1px solid rgba(229,219,207,0.96); border-radius: 20px; box-shadow: var(--shadow); padding: 22px 24px; margin-bottom: 20px; }
+    .panel { background: var(--card); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); padding: 22px 24px; margin-bottom: 20px; }
     .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 18px; border-radius: 999px; border: none; cursor: pointer; font: inherit; font-weight: 700; text-decoration: none; color: var(--ink); transition: transform 180ms ease; }
     .button-primary { background: linear-gradient(120deg,#cc6a2d,#e0883f,#8e4317,#cc6a2d); background-size: 300% 100%; color: #fff; }
     .button-secondary { background: rgba(255,255,255,0.85); border: 1px solid var(--line); }
@@ -72,30 +72,30 @@ onBeforeUnmount(() => stop());
     h1 { margin: 0 0 4px; font-size: clamp(1.8rem,4vw,2.5rem); }
     .lead { color: var(--muted); margin: 0 0 18px; }
 
-    .dm-layout { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: start; }
+    .dm-layout { display: grid; grid-template-columns: minmax(240px, 32%) minmax(0, 1fr); gap: 16px; align-items: start; }
     @media (max-width: 760px) { .dm-layout { grid-template-columns: 1fr; } }
 
-    .conv-list { background: var(--card); border: 1px solid rgba(229,219,207,0.96); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; max-height: 70vh; overflow-y: auto; }
+    .conv-list { background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; max-height: 70vh; overflow-y: auto; }
     .conv { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); cursor: pointer; transition: background 140ms ease; }
     .conv:last-child { border-bottom: none; }
-    .conv:hover { background: rgba(204,106,45,0.06); }
-    .conv.active { background: rgba(204,106,45,0.12); }
+    .conv:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+    .conv.active { background: color-mix(in srgb, var(--accent) 12%, transparent); }
     .conv .ci { flex: 1; min-width: 0; }
     .conv .cname { font-weight: 700; color: var(--ink); display: flex; justify-content: space-between; gap: 6px; }
     .conv .cname .t { font-size: 0.74rem; color: var(--muted); font-weight: 400; white-space: nowrap; }
     .conv .clast { color: var(--muted); font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .unread-dot { background: var(--accent); color: #fff; border-radius: 999px; font-size: 0.72rem; font-weight: 800; padding: 1px 7px; margin-left: 6px; }
+    .unread-dot { background: var(--accent-btn); color: #fff; border-radius: 999px; font-size: 0.72rem; font-weight: 800; padding: 1px 7px; margin-left: 6px; }
 
     .avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 1px solid var(--line); background: #f0ddc8; flex: none; }
     .avatar-sm { width: 30px; height: 30px; }
 
-    .thread { background: var(--card); border: 1px solid rgba(229,219,207,0.96); border-radius: 18px; box-shadow: var(--shadow); display: flex; flex-direction: column; min-height: 60vh; max-height: 74vh; }
+    .thread { background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); display: flex; flex-direction: column; min-height: 60vh; max-height: 74vh; }
     .thread-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
     .thread-head a { color: var(--accent-dark); font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
-    .thread-body { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; background: #f8f4ed; }
+    .thread-body { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); }
     .bubble { max-width: 78%; padding: 9px 13px; border-radius: 14px; line-height: 1.6; font-size: 0.96rem; white-space: pre-wrap; word-break: break-word; }
     .bubble.them { align-self: flex-start; background: #fff; border: 1px solid var(--line); border-bottom-left-radius: 4px; }
-    .bubble.me { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+    .bubble.me { align-self: flex-end; background: var(--accent-btn); color: #fff; border-bottom-right-radius: 4px; }
     .bubble .bt { display: block; font-size: 0.7rem; opacity: 0.7; margin-top: 4px; }
     .bubble .bact { cursor: pointer; margin-left: 8px; }
     .bubble .bact:hover { text-decoration: underline; }
@@ -107,11 +107,23 @@ onBeforeUnmount(() => stop());
     .typing-ind .dots span:nth-child(2){ animation-delay: 0.2s; } .typing-ind .dots span:nth-child(3){ animation-delay: 0.4s; }
     @keyframes blink { 0%,80%,100%{opacity:0.2} 40%{opacity:1} }
     .thread-foot { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); background: var(--card); }
-    .thread-foot textarea { flex: 1; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fffefb; font: inherit; resize: none; min-height: 44px; max-height: 140px; }
-    .thread-foot textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(204,106,45,0.14); }
+    .thread-foot textarea { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); font: inherit; resize: none; min-height: 44px; max-height: 140px; }
+    .thread-foot textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
 
     .empty, .error, .loading { color: var(--muted); line-height: 1.8; text-align: center; padding: 30px; }
     .error { color: var(--danger); }
     .placeholder { display: flex; align-items: center; justify-content: center; flex: 1; color: var(--muted); text-align: center; padding: 30px; }
     [hidden] { display: none !important; }
+    .dm-layout > * { min-width: 0; overflow-wrap: anywhere; }
+    .thread { overflow: hidden; }
+    .conv .cname { flex-wrap: wrap; }
+    .conv .clast { margin-top: 4px; }
+    .thread .bubble { flex-shrink: 0; }
+    .thread .bubble .bt { font-size: .78rem; opacity: .9; }
+    @media (max-width: 760px) {
+      .dm-layout { grid-template-columns: minmax(0, 1fr); }
+      .conv-list { max-height: 26dvh; }
+      .thread { min-height: 45dvh; max-height: 62dvh; }
+      .thread:has(#thread-placeholder) { min-height: 160px; }
+    }
 </style>

@@ -81,15 +81,12 @@ export function startPage() {
       el.textContent = text || "";
       el.className = "msg" + (type ? " " + type : "");
     }
-    function initialChar(name) { const t = String(name || "").trim(); return t ? t[0].toUpperCase() : "?"; }
-    // 通用头像占位符（中性人像，主题配色），头像缺失或加载失败时使用。
-    const AVATAR_PH = "data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2064%2064%22%3E%3Crect%20width=%2264%22%20height=%2264%22%20fill=%22%23efe0cd%22/%3E%3Ccircle%20cx=%2232%22%20cy=%2225%22%20r=%2212%22%20fill=%22%23b88c5a%22/%3E%3Cpath%20d=%22M12%2058c0-12%2010-19%2020-19s20%207%2020%2019%22%20fill=%22%23b88c5a%22/%3E%3C/svg%3E";
-    function imgFallback(el) { el.onerror = null; el.src = AVATAR_PH; }
+    function initialChar(name) { return Array.from(String(name || "").trim())[0]?.toUpperCase() || "?"; }
     function avatarHtml(username) {
-      const info = authorsMap[username];
-      const url = info && info.avatar;
-      const src = url || AVATAR_PH;
-      return `<img class="avatar" src="${escapeHtml(src)}" alt="${escapeHtml(username || "")}" onerror="imgFallback(this)">`;
+      const url = authorsMap[username]?.avatar;
+      const initial = escapeHtml(initialChar(username));
+      return `<span class="avatar avatar-fallback" aria-hidden="true">${initial}${url
+        ? `<img src="${escapeHtml(url)}" alt="" onerror="this.remove()">` : ""}</span>`;
     }
     function profileHref(username) { return "/u/" + encodeURIComponent(username || ""); }
     function petTitle(lv) {
@@ -165,16 +162,6 @@ export function startPage() {
       return false;
     }
 
-    function renderMe() {
-      const el = document.getElementById("me");
-      if (!me) { el.textContent = ""; return; }
-      if (me.username) {
-        el.innerHTML = `登录身份：<b>${escapeHtml(me.username)}</b>${me.isAdmin ? "（站长）" : ""}`;
-      } else {
-        el.textContent = "登录身份：尚未设置用户名";
-      }
-    }
-
     // ---- 设置用户名（老账号补设）----
     function showUsernameGate(show) {
       document.getElementById("username-gate").hidden = !show;
@@ -195,7 +182,6 @@ export function startPage() {
         if (!res.ok) { setMsg(msg, (res.data && res.data.message) || "保存失败。", "error"); btn.disabled = false; return; }
         me.username = res.data.username;
         setMsg(msg, "已保存 ✓", "success");
-        renderMe();
         showUsernameGate(false);
       } catch {
         setMsg(msg, "网络异常，请稍后再试。", "error");
@@ -219,7 +205,8 @@ export function startPage() {
     // 点赞按钮（列表与详情共用）。
     function likeBtnHtml(p) {
       return `<button type="button" class="like-btn${p.liked ? " liked" : ""}" data-like="${escapeHtml(p.id)}" aria-pressed="${p.liked ? "true" : "false"}" title="点赞">
-        <span class="like-ic">♥</span><span class="like-n">${p.likeCount || 0}</span></button>`;
+        <span class="like-ic" aria-hidden="true">♥</span>点赞 <span class="like-n">${Number(p.likeCount) || 0}</span></button>
+        <span class="like-message" role="status"></span>`;
     }
     function updateLikeButton(btn, liked, count) {
       btn.classList.toggle("liked", !!liked);
@@ -227,39 +214,87 @@ export function startPage() {
       const n = btn.querySelector(".like-n");
       if (n) n.textContent = count;
     }
+    const search = document.getElementById("post-search");
+    const order = document.getElementById("post-order");
+    const postsEl = document.getElementById("posts");
+    let listPosts = [];
+    const pendingLikes = new Set();
+
+    function syncLike(id, liked, count) {
+      const post = listPosts.find(item => item.id === id);
+      if (post) Object.assign(post, { liked, likeCount: count });
+      for (const button of document.querySelectorAll("#forum-main [data-like]")) {
+        if (button.dataset.like === id) updateLikeButton(button, liked, count);
+      }
+    }
+
     async function toggleLike(id, btn) {
+      if (pendingLikes.has(id)) return;
+      pendingLikes.add(id);
       btn.disabled = true;
+      const message = btn.nextElementSibling;
+      message.textContent = "";
       try {
+        // Retrying a toggle after a lost response can undo the original like.
         const res = await api("/api/forum/posts/" + encodeURIComponent(id) + "/like", {
           method: "POST", headers: accessHeaders(),
-        });
+        }, { retries: 0 });
         if (res.status === 401) { window.location.href = "/welcome"; return; }
-        if (!res.ok) { alert((res.data && res.data.message) || "操作失败。"); return; }
-        updateLikeButton(btn, res.data.liked, res.data.likeCount);
+        if (!res.ok) {
+          message.textContent = res.status === 404 ? "帖子已删除或不可见，请刷新列表。"
+            : res.data?.code === "MIGRATION_REQUIRED" ? "点赞功能尚未启用，请联系站长。"
+            : res.data?.message || "点赞失败，请稍后再试。";
+          return;
+        }
+        syncLike(id, res.data.liked, res.data.likeCount);
+        if (order.value === "likes") renderPosts();
       } catch {
-        alert("网络异常，请稍后再试。");
+        message.textContent = "网络异常，请刷新确认点赞状态。";
       } finally {
+        pendingLikes.delete(id);
         btn.disabled = false;
       }
     }
 
-    // ---- 帖子列表 ----
     function postCardHtml(p, i) {
+      const href = "/forum?post=" + encodeURIComponent(p.id);
+      const replies = Number(p.replyCount) || 0;
       return `
         <article class="post-card" data-id="${escapeHtml(p.id)}" style="--i:${i}">
-          <h3>${escapeHtml(p.title)}</h3>
           <div class="post-meta">
             ${authorChip(p.authorUsername)}${petBadge(p.authorUsername)}
-            <span>${escapeHtml(fmtDate(p.createdAt))}</span>
-            <span class="badge">💬 ${p.replyCount || 0}</span>
+            <time>${escapeHtml(fmtDate(p.createdAt))}</time>
+          </div>
+          <h3><a class="post-title" href="${href}">${escapeHtml(p.title)}</a></h3>
+          <p class="post-excerpt">${escapeHtml(p.excerpt || "")}</p>
+          <div class="post-actions">
+            <a class="reply-link" href="${href}">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 3v-3a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z"/></svg>
+              ${replies ? replies + " 条回复" : "参与讨论"}
+            </a>
             ${likeBtnHtml(p)}
           </div>
-          <p class="post-excerpt">${escapeHtml(p.excerpt || "")}</p>
         </article>`;
     }
 
+    function renderPosts() {
+      const query = search.value.trim().toLowerCase();
+      const results = listPosts.filter(p => [p.title, p.authorUsername, p.excerpt]
+        .some(value => (value || "").toLowerCase().includes(query)));
+      if (order.value !== "recent") {
+        const field = order.value === "likes" ? "likeCount" : "replyCount";
+        results.sort((a, b) => (b[field] || 0) - (a[field] || 0));
+      }
+      document.getElementById("post-total").textContent = results.length;
+      postsEl.innerHTML = results.length ? results.map(postCardHtml).join("")
+        : `<div class="empty">${query ? "没有匹配的帖子，试试其他关键词。" : "还没有帖子，来发表第一篇吧。"}</div>`;
+    }
+    search.addEventListener("input", renderPosts);
+    order.addEventListener("change", renderPosts);
+
     async function loadPosts() {
       const wrap = document.getElementById("posts");
+      document.getElementById("forum-tools").hidden = true;
       wrap.innerHTML = `<div class="loading">正在加载帖子…</div>`;
       try {
         const res = await api("/api/forum/posts", { headers: accessHeaders() }, {
@@ -272,9 +307,9 @@ export function startPage() {
           return;
         }
         authorsMap = (res.data && res.data.authors) || {};
-        const posts = (res.data && res.data.posts) || [];
-        if (!posts.length) { wrap.innerHTML = `<div class="empty">还没有帖子，来发表第一篇吧。</div>`; return; }
-        wrap.innerHTML = posts.map((p, i) => postCardHtml(p, i)).join("");
+        listPosts = res.data.posts || [];
+        document.getElementById("forum-tools").hidden = false;
+        renderPosts();
       } catch (error) {
         wrap.innerHTML = `<div class="error">${escapeHtml(error.message)}</div>`;
       }
@@ -304,6 +339,8 @@ export function startPage() {
         setMsg(msg, "");
         document.getElementById("compose-panel").hidden = true;
         btn.disabled = false;
+        search.value = "";
+        order.value = "recent";
         await loadPosts();
       } catch {
         setMsg(msg, "网络异常，请稍后再试。", "error");
@@ -360,9 +397,16 @@ export function startPage() {
         if (res.status === 401) { window.location.href = "/welcome"; return; }
         if (res.status === 404) { postEl.innerHTML = `<div class="error">帖子不存在或已被删除。</div>`; return; }
         if (!res.ok) throw new Error((res.data && res.data.message) || "加载失败。");
-        authorsMap = res.data.authors || {};
+        if (currentPostId !== id) return;
+        authorsMap = { ...authorsMap, ...res.data.authors };
         postEl.innerHTML = detailPostHtml(res.data.post);
         const replies = res.data.replies || [];
+        const listed = listPosts.find(item => item.id === id);
+        if (listed && listed.replyCount !== replies.length) {
+          listed.replyCount = replies.length;
+          renderPosts();
+        }
+        if (!pendingLikes.has(id)) syncLike(id, res.data.post.liked, res.data.post.likeCount);
         document.getElementById("replies-title").textContent = `讨论（${replies.length}）`;
         repliesEl.innerHTML = replies.length ? replies.map(replyHtml).join("") : `<div class="empty">还没有回复，来抢沙发。</div>`;
       } catch (error) {
@@ -435,7 +479,9 @@ export function startPage() {
       const likeBtn = e.target.closest("[data-like]");
       if (likeBtn) { toggleLike(likeBtn.getAttribute("data-like"), likeBtn); return; }
       const card = e.target.closest(".post-card");
-      if (card) openPost(card.dataset.id);
+      if (!card || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      openPost(card.dataset.id);
     });
     document.getElementById("detail-post").addEventListener("click", (e) => {
       const likeBtn = e.target.closest("[data-like]");
@@ -458,7 +504,6 @@ export function startPage() {
         return;
       }
       document.getElementById("forum-main").hidden = false;
-      renderMe();
       // 已登录但还没用户名 → 先引导设置；否则可发帖。
       showUsernameGate(!me.username);
       await loadPosts();

@@ -1,4 +1,5 @@
 const express = require("express");
+const { findVisiblePost } = require("./lib/forum-post");
 const cors = require("cors");
 const fs = require("fs/promises");
 const path = require("path");
@@ -3020,23 +3021,10 @@ app.get("/api/forum/posts", requireVisitor, async (req, res) => {
 // 帖子详情 + 全部回复。
 app.get("/api/forum/posts/:id", requireVisitor, async (req, res) => {
   try {
-    const { data: post, error } = await supabase
-      .from("forum_posts")
-      .select("*")
-      .eq("id", req.params.id)
-      .maybeSingle();
-    if (error) {
-      if (isMissingForumTable(error)) return res.status(404).json({ message: "帖子不存在。" });
-      throw error;
-    }
-    if (!post) return res.status(404).json({ message: "帖子不存在。" });
-
     const me = await getForumActor(req);
+    const post = await findVisiblePost(supabase, req.params.id, me);
+    if (!post) return res.status(404).json({ message: "帖子不存在。" });
     const isOwner = Boolean(me && (me.isAdmin || (me.email && post.author_email === me.email)));
-    // 草稿只对作者本人 / 管理员可见，其余一律按「不存在」处理。
-    if (post.status === "draft" && !isOwner) {
-      return res.status(404).json({ message: "帖子不存在。" });
-    }
 
     const { data: replies, error: repErr } = await supabase
       .from("forum_replies")
@@ -4064,19 +4052,8 @@ app.post("/api/forum/posts/:id/replies", requireVisitor, async (req, res) => {
   }
 
   try {
-    const { data: post, error: pErr } = await supabase
-      .from("forum_posts")
-      .select("id, author_email, status")
-      .eq("id", req.params.id)
-      .maybeSingle();
-    if (pErr) {
-      if (isMissingForumTable(pErr)) return res.status(404).json({ message: "帖子不存在。" });
-      if (!isMissingColumn(pErr)) throw pErr;
-    }
+    const post = await findVisiblePost(supabase, req.params.id, actor);
     if (!post) return res.status(404).json({ message: "帖子不存在。" });
-    // 草稿不可被他人回复。
-    const ownerOnly = post.status === "draft" && !(actor.isAdmin || (actor.email && post.author_email === actor.email));
-    if (ownerOnly) return res.status(404).json({ message: "帖子不存在。" });
 
     const { data, error } = await supabase
       .from("forum_replies")
@@ -4108,20 +4085,8 @@ app.post("/api/forum/posts/:id/like", requireVisitor, async (req, res) => {
   }
 
   try {
-    const { data: post, error: pErr } = await supabase
-      .from("forum_posts")
-      .select("id, author_email, status")
-      .eq("id", req.params.id)
-      .maybeSingle();
-    if (pErr) {
-      if (isMissingForumTable(pErr)) return res.status(404).json({ message: "帖子不存在。" });
-      if (!isMissingColumn(pErr)) throw pErr;
-    }
+    const post = await findVisiblePost(supabase, req.params.id, actor);
     if (!post) return res.status(404).json({ message: "帖子不存在。" });
-    // 草稿不可被他人点赞。
-    if (post.status === "draft" && !(actor.isAdmin || (actor.email && post.author_email === actor.email))) {
-      return res.status(404).json({ message: "帖子不存在。" });
-    }
 
     // 已点过赞则取消，否则新增（toggle）。
     const { data: existing, error: exErr } = await supabase

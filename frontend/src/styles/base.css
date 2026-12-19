@@ -166,3 +166,14 @@ button.button-primary:hover {
     radial-gradient(circle at top left, color-mix(in srgb, var(--accent) 14%, transparent), transparent 30%),
     linear-gradient(var(--card), var(--bg));
 }
+
+/* Keep the shared footer at the bottom when a list is short or signed out. */
+body:has(.interior-page) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+.wrap.interior-page { flex: 1 0 auto; width: 100%; }
+@media (max-width: 640px) {
+  .wrap.interior-page { padding: 24px 16px 60px; }
+}

@@ -14,11 +14,11 @@ onBeforeUnmount(() => stop());
 <template>
   <SiteHeader />
 
-  <main class="wrap">
+  <main class="wrap interior-page">
     <section class="hero">
       <div class="eyebrow">Project Archive</div>
       <h1>项目归档</h1>
-      <p>这里整理了我的机器人、视觉与 AI 项目文章。可以用下方的搜索框按关键词查找，或点击分类标签筛选。</p>
+      <p>探索机器人控制、计算机视觉与 AI 项目。</p>
     </section>
 
     <div class="toolbar" id="toolbar" style="display:none;">
@@ -29,7 +29,7 @@ onBeforeUnmount(() => stop());
               <circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
           </span>
-          <input id="search" type="search" placeholder="搜索项目标题或摘要…" autocomplete="off">
+          <input id="search" type="search" aria-label="搜索项目标题或摘要" placeholder="搜索项目…" autocomplete="off">
         </div>
         <button type="button" class="chip sort-chip" id="sort-toggle" title="切换时间排序">最新优先</button>
       </div>
@@ -61,7 +61,7 @@ onBeforeUnmount(() => stop());
       font-family: var(--font-body);
       color: var(--ink);
       background:
-        radial-gradient(circle at top left, rgba(204,106,45,0.14), transparent 22%),
+        radial-gradient(circle at top left, color-mix(in srgb, var(--accent) 14%, transparent), transparent 22%),
         radial-gradient(circle at bottom right, rgba(142,67,23,0.08), transparent 24%),
         linear-gradient(180deg, #f8f4ed 0%, var(--bg) 100%);
       min-height: 100vh;
@@ -71,14 +71,7 @@ onBeforeUnmount(() => stop());
       margin: 0 auto;
       padding: 40px 24px 70px;
     }
-    .hero {
-      background: var(--paper);
-      border: 1px solid rgba(229, 219, 207, 0.96);
-      border-radius: 26px;
-      padding: 40px;
-      margin-bottom: 26px;
-      box-shadow: var(--shadow);
-    }
+    .hero { margin-bottom: 22px; }
     .eyebrow {
       letter-spacing: 0.22em;
       text-transform: uppercase;
@@ -89,7 +82,7 @@ onBeforeUnmount(() => stop());
     }
     .hero h1 {
       margin: 0 0 14px;
-      font-size: clamp(2.2rem, 4vw, 3.4rem);
+      font-size: clamp(2rem, 4vw, 2.6rem);
       line-height: 1.05;
     }
     .hero p {
@@ -115,7 +108,7 @@ onBeforeUnmount(() => stop());
     .search {
       position: relative;
       flex: 1 1 auto;
-      max-width: 520px;
+      max-width: none;
       min-width: 0;
     }
     .search .icon {
@@ -131,7 +124,7 @@ onBeforeUnmount(() => stop());
       padding: 12px 16px 12px 42px;
       border: 1px solid var(--line);
       border-radius: 999px;
-      background: #fffefb;
+      background: var(--card);
       font: inherit;
       color: var(--ink);
       transition: border-color 150ms ease, box-shadow 150ms ease;
@@ -139,7 +132,7 @@ onBeforeUnmount(() => stop());
     .search input:focus {
       outline: none;
       border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(204,106,45,0.14);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
     }
     .filters { display: flex; gap: 10px; flex-wrap: wrap; }
     .filters[hidden] { display: none !important; }
@@ -156,11 +149,11 @@ onBeforeUnmount(() => stop());
       transition: transform 150ms ease, border-color 150ms ease, color 150ms ease, background-color 150ms ease;
     }
     .chip:hover { border-color: var(--accent); color: var(--accent-dark); transform: translateY(-1px); }
-    .chip.active:hover { color: #fff; border-color: #9a4516; }
+    .chip.active:hover { color: #fff; border-color: var(--accent-btn); }
     .chip.active {
-      background: #9a4516;
+      background: var(--accent-btn);
       color: #fff;
-      border-color: #9a4516;
+      border-color: var(--accent-btn);
     }
     .chip.more { border-style: dashed; }
     .filters-more { margin-top: -4px; }
@@ -179,10 +172,11 @@ onBeforeUnmount(() => stop());
     }
     .card {
       margin: 0;
-      display: block;
+      display: flex;
+      flex-direction: column;
       width: 100%;
       background: var(--card);
-      border: 1px solid rgba(229, 219, 207, 0.96);
+      border: 1px solid var(--line);
       border-radius: 22px;
       overflow: hidden;
       box-shadow: var(--shadow);
@@ -235,15 +229,15 @@ onBeforeUnmount(() => stop());
       top: 12px;
       left: 12px;
       z-index: 1;
-      background: #9a4516;
+      background: var(--accent-btn);
       color: #fff;
       font-size: 0.78rem;
       font-weight: 800;
       padding: 5px 12px;
       border-radius: 999px;
-      box-shadow: 0 6px 16px rgba(204, 106, 45, 0.4);
+      box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 40%, transparent);
     }
-    .content { padding: 22px 24px 24px; }
+    .content { display: flex; flex-direction: column; flex: 1; padding: 22px 24px 24px; }
     .meta {
       font-size: 0.85rem;
       color: var(--muted);
@@ -275,7 +269,7 @@ onBeforeUnmount(() => stop());
       align-items: center;
       padding: 5px 12px;
       border-radius: 999px;
-      background: rgba(204,106,45,0.14);
+      background: color-mix(in srgb, var(--accent) 14%, transparent);
       color: var(--accent-dark);
       font-size: 0.82rem;
       font-weight: 700;
@@ -295,6 +289,7 @@ onBeforeUnmount(() => stop());
     }
     .link:hover { color: var(--accent-dark); text-decoration: underline; gap: 12px; }
     .card-actions {
+      margin-top: auto;
       display: flex;
       align-items: center;
       gap: 16px;
@@ -326,5 +321,12 @@ onBeforeUnmount(() => stop());
     @media (prefers-reduced-motion: reduce) {
       .card, .link, .chip { transition: none; animation: none; }
       .card:hover, .link:hover, .chip:hover { transform: none; gap: 6px; }
+    }
+    @media (max-width: 600px) {
+      .filters { gap: 6px; }
+      .chip { padding: 8px 11px; }
+      .search-row { gap: 8px; }
+      .list { gap: 16px; }
+      .content { padding: 18px; }
     }
 </style>

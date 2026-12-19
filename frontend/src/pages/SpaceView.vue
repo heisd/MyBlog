@@ -147,7 +147,7 @@ onBeforeUnmount(() => stop());
     }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: var(--font-body); color: var(--ink); min-height: 100vh;
-      background: radial-gradient(circle at top left, rgba(204,106,45,0.14), transparent 22%),
+      background: radial-gradient(circle at top left, color-mix(in srgb, var(--accent) 14%, transparent), transparent 22%),
         radial-gradient(circle at bottom right, rgba(142,67,23,0.08), transparent 24%),
         linear-gradient(180deg, #f8f4ed 0%, var(--bg) 100%); }
     .topbar { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(12px);
@@ -216,7 +216,7 @@ onBeforeUnmount(() => stop());
       text-decoration: none; color: var(--ink); transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease; }
     .button:disabled { opacity: 0.55; cursor: not-allowed; }
     .button-primary { background: linear-gradient(120deg,#cc6a2d,#e0883f,#8e4317,#cc6a2d); background-size: 300% 100%; color: #fff; animation: btn-flow 6s ease infinite; }
-    .button-primary:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(204,106,45,0.4); }
+    .button-primary:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 14px 30px color-mix(in srgb, var(--accent) 40%, transparent); }
     .button-secondary { background: rgba(255,255,255,0.85); border: 1px solid var(--line); }
     .button-secondary:not(:disabled):hover { transform: translateY(-1px); }
     .button-ghost { background: none; padding: 8px 12px; color: var(--muted); font-size: 0.86rem; }
@@ -224,25 +224,25 @@ onBeforeUnmount(() => stop());
     .button-danger { color: var(--danger); }
     @keyframes btn-flow { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
 
-    .panel { background: var(--card); border: 1px solid rgba(229,219,207,0.96); border-radius: 20px;
+    .panel { background: var(--card); border: 1px solid var(--line); border-radius: 20px;
       box-shadow: var(--shadow); padding: 22px 24px; margin-bottom: 20px; }
     .panel h2 { margin: 0 0 14px; font-size: 1.25rem; }
     .field { display: grid; gap: 6px; margin-bottom: 14px; }
     .field label { font-weight: 700; font-size: 0.92rem; }
     .field input, .field textarea { width: 100%; padding: 12px 14px; border: 1px solid var(--line);
-      border-radius: 12px; background: #fffefb; color: var(--ink); font: inherit; font-size: 1rem; resize: vertical;
+      border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: 1rem; resize: vertical;
       transition: border-color 150ms ease, box-shadow 150ms ease; }
     .field textarea { min-height: 230px; line-height: 1.7; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.95rem; }
-    .field input:focus, .field textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(204,106,45,0.14); }
+    .field input:focus, .field textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
 
     /* 写作器工具栏 */
     .md-toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-    .md-toolbar button { border: 1px solid var(--line); background: #fffefb; color: var(--ink); border-radius: 9px;
+    .md-toolbar button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 9px;
       padding: 6px 11px; font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; transition: all 140ms ease; }
     .md-toolbar button:hover { border-color: var(--accent); color: var(--accent-dark); transform: translateY(-1px); }
     .editor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .editor-grid .pane-label { font-size: 0.82rem; color: var(--muted); font-weight: 700; margin: 0 0 6px; }
-    .preview { border: 1px dashed var(--line); border-radius: 12px; padding: 14px 16px; background: #fffefb;
+    .preview { border: 1px dashed var(--line); border-radius: 12px; padding: 14px 16px; background: var(--card);
       min-height: 230px; overflow: auto; }
     @media (max-width: 760px) { .editor-grid { grid-template-columns: 1fr; } }
 
@@ -256,7 +256,7 @@ onBeforeUnmount(() => stop());
     .md-body h1 { font-size: 1.5rem; } .md-body h2 { font-size: 1.28rem; } .md-body h3 { font-size: 1.1rem; }
     .md-body p { margin: 0 0 0.9em; }
     .md-body ul, .md-body ol { margin: 0 0 0.9em; padding-left: 1.4em; }
-    .md-body blockquote { margin: 0 0 0.9em; padding: 6px 14px; border-left: 3px solid var(--accent); background: rgba(204,106,45,0.07); color: var(--muted); border-radius: 0 8px 8px 0; }
+    .md-body blockquote { margin: 0 0 0.9em; padding: 6px 14px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); color: var(--muted); border-radius: 0 8px 8px 0; }
     .md-body code { background: rgba(107,98,91,0.12); padding: 2px 6px; border-radius: 6px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.92em; }
     .md-body pre { background: #2b241d; color: #f4efe7; padding: 14px 16px; border-radius: 12px; overflow: auto; }
     .md-body pre code { background: none; padding: 0; color: inherit; }
@@ -284,7 +284,7 @@ onBeforeUnmount(() => stop());
     #feed .avatar { width: 26px; height: 26px; }
 
     /* 我的文章列表 */
-    .post-card { background: var(--card); border: 1px solid rgba(229,219,207,0.96); border-radius: 18px;
+    .post-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px;
       box-shadow: var(--shadow); padding: 18px 20px; margin-bottom: 14px; }
     .post-card h3 { margin: 0 0 8px; font-size: 1.2rem; line-height: 1.5; }
     .post-meta { font-size: 0.84rem; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }

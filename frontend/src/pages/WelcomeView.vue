@@ -126,7 +126,7 @@ onBeforeUnmount(() => stop());
       font-family: var(--font-body);
       color: var(--ink);
       background:
-        radial-gradient(circle at top left, rgba(204,106,45,0.16), transparent 24%),
+        radial-gradient(circle at top left, color-mix(in srgb, var(--accent) 16%, transparent), transparent 24%),
         radial-gradient(circle at bottom right, rgba(142,67,23,0.1), transparent 26%),
         linear-gradient(180deg, #f8f4ed 0%, var(--bg) 100%);
       min-height: 100vh;
@@ -153,12 +153,12 @@ onBeforeUnmount(() => stop());
     .lead { margin: 0 auto 18px; color: var(--muted); max-width: 46ch; line-height: 1.75; text-align: center; }
     .auth-card {
       background: var(--paper);
-      border: 1px solid rgba(229, 219, 207, 0.96);
+      border: 1px solid var(--line);
       border-radius: 24px;
       box-shadow: var(--shadow);
       padding: 22px;
     }
-    .tabs { display: flex; gap: 8px; background: rgba(229,219,207,0.5); padding: 5px; border-radius: 999px; margin-bottom: 22px; }
+    .tabs { display: flex; gap: 8px; background: var(--bg); padding: 5px; border-radius: 999px; margin-bottom: 22px; }
     .tabs button {
       flex: 1; border: none; background: none; padding: 10px; border-radius: 999px;
       font: inherit; font-weight: 700; color: var(--muted); cursor: pointer;
@@ -187,10 +187,10 @@ onBeforeUnmount(() => stop());
     .auth-form input[type="password"],
     .auth-form input[type="text"]:not(.hp) {
       width: 100%; padding: 13px 15px; border: 1px solid var(--line); border-radius: 12px;
-      background: #fffefb; color: var(--ink); font: inherit; font-size: 1rem;
+      background: var(--card); color: var(--ink); font: inherit; font-size: 1rem;
       transition: border-color 150ms ease, box-shadow 150ms ease;
     }
-    .auth-form input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(204,106,45,0.14); }
+    .auth-form input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
     .code-row { display: flex; gap: 10px; }
     .code-row input { flex: 1; }
     .hp { position: absolute; left: -9999px; top: -9999px; width: 1px; height: 1px; opacity: 0; }
@@ -206,7 +206,7 @@ onBeforeUnmount(() => stop());
       background: linear-gradient(120deg, #cc6a2d, #e0883f, #8e4317, #cc6a2d);
       background-size: 300% 100%; color: #fff; animation: btn-flow 6s ease infinite;
     }
-    .button-primary:not(:disabled):hover { transform: translateY(-2px) scale(1.01); box-shadow: 0 16px 32px rgba(204,106,45,0.4); filter: brightness(1.03); }
+    .button-primary:not(:disabled):hover { transform: translateY(-2px) scale(1.01); box-shadow: 0 16px 32px color-mix(in srgb, var(--accent) 40%, transparent); filter: brightness(1.03); }
     .button-secondary { background: rgba(255,255,255,0.8); border: 1px solid var(--line); color: var(--ink); white-space: nowrap; }
     .button-secondary:not(:disabled):hover { transform: translateY(-1px); }
     @keyframes btn-flow { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
@@ -220,7 +220,7 @@ onBeforeUnmount(() => stop());
     .pay-panel { margin-top: 18px; text-align: left; }
     .pay-toggle {
       width: 100%; padding: 12px 16px; border-radius: 12px; cursor: pointer;
-      background: #fff7ef; border: 1px dashed var(--accent); color: var(--accent-dark);
+      background: var(--bg); border: 1px dashed var(--accent); color: var(--accent-dark);
       font: inherit; font-weight: 800; transition: background 150ms ease;
     }
     .pay-toggle:hover { background: #ffedda; }
@@ -246,7 +246,7 @@ onBeforeUnmount(() => stop());
       text-align: center; cursor: pointer; background: #fff; transition: all 150ms ease;
     }
     .plan:hover { border-color: var(--accent); }
-    .plan.active { border-color: var(--accent); background: #fff3e8; box-shadow: 0 0 0 3px rgba(204,106,45,0.14); }
+    .plan.active { border-color: var(--accent); background: #fff3e8; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
     .plan .p-months { font-weight: 800; color: var(--ink); }
     .plan .p-price { color: var(--accent-dark); font-weight: 800; margin-top: 4px; }
     .qr-row { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
@@ -257,9 +257,9 @@ onBeforeUnmount(() => stop());
     .pay-note { margin: 0; color: var(--accent-dark); font-size: 0.88rem; font-weight: 700; }
     #pay-remark {
       width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px;
-      background: #fffefb; color: var(--ink); font: inherit;
+      background: var(--card); color: var(--ink); font: inherit;
     }
-    #pay-remark:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(204,106,45,0.14); }
+    #pay-remark:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
     .pay-msg { min-height: 18px; font-size: 0.9rem; line-height: 1.6; margin: 0; color: var(--muted); }
     .pay-msg.error { color: var(--danger); }
     .pay-msg.success { color: #2f6b30; }
@@ -267,7 +267,7 @@ onBeforeUnmount(() => stop());
     .entered .button { width: 100%; max-width: 320px; }
     .topnote {
       margin-top: 18px; padding: 12px 14px; border-radius: 12px;
-      background: rgba(204,106,45,0.08); border: 1px solid rgba(204,106,45,0.25);
+      background: color-mix(in srgb, var(--accent) 8%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
       color: var(--accent-dark); font-size: 0.86rem; line-height: 1.6;
     }
     .ripple { position: absolute; border-radius: 50%; transform: scale(0); background: rgba(255,255,255,0.5); animation: ripple-anim 600ms linear; pointer-events: none; }

@@ -14,14 +14,17 @@ onBeforeUnmount(() => stop());
 <template>
   <SiteHeader />
 
-  <main class="wrap">
-    <section class="hero">
+  <main class="wrap forum-page">
+    <section class="forum-intro">
       <div>
-        <div class="eyebrow">Community Forum</div>
+        <div class="eyebrow">Community forum</div>
         <h1>论坛</h1>
-        <p>这里是有账号用户的交流空间，你可以发表文章、分享笔记，也可以在帖子下参与讨论。请友善交流。</p>
+        <p><span class="phrase">分享项目进展，</span><span class="phrase">交流技术问题，</span><span class="phrase">记录学习心得。</span></p>
       </div>
-      <div class="me" id="me"></div>
+      <button type="button" class="button button-primary" id="compose-toggle" hidden aria-controls="compose-panel">
+        <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><path d="M4 16 17 3l4 4-13 13-5 1zM14 6l4 4"/></svg>
+        发表新帖
+      </button>
     </section>
 
     <!-- 需要设置用户名（老账号 / 管理员手动开通后本人认领但还没起名）-->
@@ -54,10 +57,6 @@ onBeforeUnmount(() => stop());
     <div id="forum-main" hidden>
     <!-- 列表视图 -->
     <section id="list-view">
-      <div class="toolbar">
-        <button type="button" class="button button-primary" id="compose-toggle" hidden>✍ 发表新帖</button>
-      </div>
-
       <section class="panel" id="compose-panel" hidden>
         <h2>发表新帖</h2>
         <div class="field">
@@ -75,6 +74,18 @@ onBeforeUnmount(() => stop());
         </div>
       </section>
 
+      <div class="forum-tools" id="forum-tools" hidden>
+        <h2>全部讨论 <span id="post-total" aria-live="polite"></span></h2>
+        <label class="forum-search">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input type="search" id="post-search" aria-label="搜索标题、摘要或作者" placeholder="搜索标题、摘要或作者">
+        </label>
+        <select id="post-order" aria-label="帖子排序">
+          <option value="recent">最新发布</option>
+          <option value="replies">回复最多</option>
+          <option value="likes">点赞最多</option>
+        </select>
+      </div>
       <div id="posts"></div>
     </section>
 
@@ -126,10 +137,10 @@ onBeforeUnmount(() => stop());
       font-family: var(--font-body);
       color: var(--ink);
       background:
-        radial-gradient(circle at top left, rgba(204,106,45,0.14), transparent 22%),
+        radial-gradient(circle at top left, color-mix(in srgb, var(--accent) 14%, transparent), transparent 22%),
         radial-gradient(circle at bottom right, rgba(142,67,23,0.08), transparent 24%),
         linear-gradient(180deg, #f8f4ed 0%, var(--bg) 100%);
-      min-height: 100vh;
+      min-height: 100dvh;
     }
     .topbar {
       position: sticky; top: 0; z-index: 20;
@@ -145,17 +156,53 @@ onBeforeUnmount(() => stop());
     .nav { display: flex; gap: 16px; flex-wrap: wrap; }
     .nav a { color: var(--muted); text-decoration: none; font-size: 0.96rem; font-weight: 700; }
     .nav a:hover { color: var(--accent-dark); }
-    .wrap { max-width: 1000px; margin: 0 auto; padding: 36px 24px 72px; flex: 1; }
-    .hero {
-      background: var(--paper); border: 1px solid rgba(229, 219, 207, 0.96);
-      border-radius: 26px; padding: 36px 40px; margin-bottom: 24px; box-shadow: var(--shadow);
-      display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+    .forum-page { width: 100%; max-width: 1000px; margin: 0 auto; padding: 38px 24px 72px; flex: 1; }
+    .forum-intro {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      flex-wrap: wrap;
+      margin-bottom: 28px;
     }
-    .eyebrow { letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent-dark); font-size: 12px; font-weight: 700; margin-bottom: 12px; }
-    .hero h1 { margin: 0 0 10px; font-size: clamp(2rem, 4vw, 3rem); line-height: 1.05; }
-    .hero p { margin: 0; max-width: 60ch; color: var(--muted); line-height: 1.8; }
-    .me { color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
-    .me b { color: var(--accent-dark); }
+    .forum-intro .eyebrow { letter-spacing: .2em; text-transform: uppercase; color: var(--accent-dark); font-size: .75rem; font-weight: 700; }
+    .forum-intro h1 { margin: 6px 0; font-size: clamp(2rem,4vw,2.6rem); }
+    .forum-intro p { margin: 0; color: var(--muted); line-height: 1.75; text-wrap: balance; }
+    .forum-page:has(#detail-view:not([hidden])) .forum-intro { display: none; }
+    .forum-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+    .forum-tools h2 { margin: 0 auto 0 0; font-size: 1.16rem; }
+    #post-total { display: inline-block; padding: 2px 10px; background: var(--card); font-size: .85rem; border-radius: 1em; color: var(--accent-dark); }
+    .forum-search { display: flex; align-items: center; gap: 8px; padding: 0 14px; color: var(--muted); min-width: 0; }
+    .forum-search, #post-order { border: 1px solid var(--line); border-radius: 14px; background: var(--card); min-height: 44px; }
+    #post-search, #post-order { font: inherit; color: var(--ink); font-size: .92rem; }
+    #post-order { padding: 0 10px; cursor: pointer; }
+    #post-search { width: 15em; min-width: 0; flex: 1; border: 0; background: transparent; outline: none; }
+    .forum-search:focus-within { outline: 2px solid var(--accent); }
+    .forum-page .post-card { border-color: var(--line); padding: 24px 28px; overflow-wrap: anywhere; }
+    .forum-page .post-card .post-meta { margin-bottom: 14px; gap: 8px; }
+    .post-meta time { margin-left: auto; font-size: .82rem; }
+    .post-title { color: inherit; text-decoration: none; }
+    .post-title:hover { color: var(--accent-dark); }
+    .post-actions { margin-top: 18px; padding-top: 12px; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; border-top: 1px solid var(--line); }
+    .post-actions .reply-link { margin-right: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .9rem; text-decoration: none; }
+    .reply-link:hover { color: var(--accent-dark); }
+    .forum-page .like-btn { min-height: 40px; }
+    .forum-page .like-btn.liked { color: white; background: var(--accent-btn); border-color: var(--accent-btn); }
+    .like-message { font-size: .86rem; color: var(--danger); }
+    .like-message:empty { display: none; }
+    .forum-page .author-chip, .forum-page .author-chip > div { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+    @media (max-width: 650px) {
+      .forum-page { padding: 24px 16px 56px; }
+      .forum-intro { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+      .forum-intro > div { display: contents; }
+      .forum-intro .eyebrow, .forum-intro p { grid-column: 1 / -1; }
+      #compose-toggle { grid-area: 2 / 2; }
+      .forum-tools h2 { width: 100%; }
+      .forum-search { flex: 1; padding: 0 10px; gap: 5px; }
+      #post-search { font-size: 1rem; }
+      .forum-page .post-card, .forum-page .panel { padding: 18px; }
+      .post-meta time { width: 100%; }
+    }
 
     .button {
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -165,7 +212,7 @@ onBeforeUnmount(() => stop());
     }
     .button:disabled { opacity: 0.55; cursor: not-allowed; }
     .button-primary { background: linear-gradient(120deg, #cc6a2d, #e0883f, #8e4317, #cc6a2d); background-size: 300% 100%; color: #fff; animation: btn-flow 6s ease infinite; }
-    .button-primary:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(204,106,45,0.4); }
+    .button-primary:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 14px 30px color-mix(in srgb, var(--accent) 40%, transparent); }
     .button-secondary { background: rgba(255,255,255,0.85); border: 1px solid var(--line); }
     .button-secondary:not(:disabled):hover { transform: translateY(-1px); }
     .button-ghost { background: none; padding: 8px 12px; color: var(--muted); font-size: 0.86rem; }
@@ -176,7 +223,7 @@ onBeforeUnmount(() => stop());
     .toolbar { display: flex; justify-content: flex-end; margin-bottom: 18px; }
 
     .panel {
-      background: var(--card); border: 1px solid rgba(229, 219, 207, 0.96);
+      background: var(--card); border: 1px solid var(--line);
       border-radius: 20px; box-shadow: var(--shadow); padding: 22px 24px; margin-bottom: 20px;
     }
     .panel h2 { margin: 0 0 14px; font-size: 1.25rem; }
@@ -184,37 +231,36 @@ onBeforeUnmount(() => stop());
     .field label { font-weight: 700; font-size: 0.92rem; }
     .field input, .field textarea {
       width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px;
-      background: #fffefb; color: var(--ink); font: inherit; font-size: 1rem; resize: vertical;
+      background: var(--card); color: var(--ink); font: inherit; font-size: 1rem; resize: vertical;
       transition: border-color 150ms ease, box-shadow 150ms ease;
     }
     .field textarea { min-height: 160px; line-height: 1.7; }
-    .field input:focus, .field textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(204,106,45,0.14); }
+    .field input:focus, .field textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
     .form-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
     .msg { min-height: 18px; font-size: 0.9rem; line-height: 1.6; color: var(--muted); }
     .msg.error { color: var(--danger); }
     .msg.success { color: #2f6b30; }
 
     .post-card {
-      background: var(--card); border: 1px solid rgba(229, 219, 207, 0.96);
+      background: var(--card); border: 1px solid var(--line);
       border-radius: 18px; box-shadow: var(--shadow); padding: 20px 22px; margin-bottom: 16px;
       cursor: pointer; transition: transform 180ms ease, box-shadow 180ms ease;
-      animation: card-in 500ms ease backwards; animation-delay: calc(var(--i,0) * 50ms);
+      animation: card-in 500ms ease backwards; animation-delay: calc(min(var(--i,0), 4) * 40ms);
     }
     .post-card:hover { transform: translateY(-3px); box-shadow: 0 24px 48px rgba(68,48,30,0.14); }
     @keyframes card-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
     .post-card h3 { margin: 0 0 8px; font-size: 1.3rem; line-height: 1.3; }
     .post-meta { font-size: 0.85rem; color: var(--muted); margin-bottom: 10px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
     .post-meta .author { color: var(--accent-dark); font-weight: 700; }
-    .post-excerpt { margin: 0; color: var(--muted); line-height: 1.8; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-    .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: rgba(204,106,45,0.12); color: var(--accent-dark); font-size: 0.78rem; font-weight: 700; }
+    .post-excerpt { margin: 0; text-wrap: balance; color: var(--muted); line-height: 1.8; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
     .like-btn {
       display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line);
-      background: #fffefb; color: var(--muted); border-radius: 999px; padding: 4px 12px;
+      background: var(--card); color: var(--muted); border-radius: 999px; padding: 4px 12px;
       font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer;
       transition: color 150ms ease, border-color 150ms ease, transform 150ms ease, background-color 150ms ease;
     }
     .like-btn:hover { border-color: var(--accent); color: var(--accent-dark); transform: translateY(-1px); }
-    .like-btn.liked { background: rgba(204,106,45,0.12); border-color: var(--accent); color: var(--accent-dark); }
+    .like-btn.liked { background: color-mix(in srgb, var(--accent) 12%, transparent); border-color: var(--accent); color: var(--accent-dark); }
     .like-btn .like-ic { font-size: 0.95rem; line-height: 1; }
     .like-btn.liked .like-ic { animation: like-pop 320ms ease; }
     .like-btn:disabled { opacity: 0.6; cursor: default; transform: none; }
@@ -226,18 +272,19 @@ onBeforeUnmount(() => stop());
     .md-body h1 { font-size: 1.5rem; } .md-body h2 { font-size: 1.28rem; } .md-body h3 { font-size: 1.1rem; }
     .md-body p { margin: 0 0 0.9em; }
     .md-body ul, .md-body ol { margin: 0 0 0.9em; padding-left: 1.4em; }
-    .md-body blockquote { margin: 0 0 0.9em; padding: 6px 14px; border-left: 3px solid var(--accent); background: rgba(204,106,45,0.07); color: var(--muted); border-radius: 0 8px 8px 0; }
+    .md-body blockquote { margin: 0 0 0.9em; padding: 6px 14px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); color: var(--muted); border-radius: 0 8px 8px 0; }
     .md-body code { background: rgba(107,98,91,0.12); padding: 2px 6px; border-radius: 6px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.92em; }
     .md-body pre { background: #2b241d; color: #f4efe7; padding: 14px 16px; border-radius: 12px; overflow: auto; }
     .md-body pre code { background: none; padding: 0; color: inherit; }
     .md-body a { color: var(--accent-dark); font-weight: 700; }
     .md-body hr { border: none; border-top: 1px solid var(--line); margin: 1.2em 0; }
-    .avatar { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; border: 1px solid var(--line); background: #f0ddc8; flex: none; vertical-align: middle; }
-    .avatar-fallback { display: inline-flex; align-items: center; justify-content: center; color: #fff; background: linear-gradient(135deg,#cc6a2d,#8e4317); font-weight: 800; font-size: 0.85rem; }
+    .avatar { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; border: 1px solid var(--line); background: var(--bg); flex: none; vertical-align: middle; }
+    .avatar-fallback { display: inline-flex; align-items: center; justify-content: center; position: relative; overflow: hidden; color: var(--accent-dark); font-weight: 800; font-size: 0.85rem; }
+    .avatar-fallback img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .author-chip { display: inline-flex; align-items: center; gap: 7px; }
     .detail-head .avatar, .author-lg .avatar { width: 44px; height: 44px; font-size: 1.1rem; }
     .author-bio { margin: 6px 0 0; color: var(--muted); font-size: 0.9rem; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
-    .pet-badge { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 999px; background: rgba(204,106,45,0.12); color: var(--accent-dark); font-size: 0.72rem; font-weight: 700; }
+    .pet-badge { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent-dark); font-size: 0.72rem; font-weight: 700; }
     a.author-link { text-decoration: none; color: inherit; cursor: pointer; }
     a.author-link:hover .author { color: var(--accent-dark); text-decoration: underline; }
     a.author-link:hover .avatar { filter: brightness(0.96); }
@@ -259,7 +306,7 @@ onBeforeUnmount(() => stop());
     .error { color: var(--danger); border-color: rgba(185,28,28,0.4); }
     [hidden] { display: none !important; }
     @media (prefers-reduced-motion: reduce) {
-      .button, .post-card { transition: none; animation: none; }
+      .button, .post-card, .like-btn, .like-btn.liked .like-ic { transition: none; animation: none; }
       .button-primary { animation: none; }
       .post-card:hover { transform: none; }
     }

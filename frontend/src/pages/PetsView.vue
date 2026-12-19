@@ -14,7 +14,7 @@ onBeforeUnmount(() => stop());
 <template>
   <SiteHeader />
 
-  <main class="wrap">
+  <main class="wrap interior-page">
     <section class="panel" id="auth-gate" hidden>
       <h2>请先登录账号</h2>
       <p class="msg">宠物系统需要登录后使用。</p>
@@ -30,7 +30,7 @@ onBeforeUnmount(() => stop());
       <section class="hero">
         <div class="eyebrow">Pets</div>
         <h1>电子宠物</h1>
-        <p>共有 6 个系列：ST、ESP、Linux、Arm、传感器、机械臂。领养时<strong>随机分配</strong>一个系列——你负责起名字，并通过喂食、玩耍、训练把它养大。</p>
+        <p>从六个系列中随机领养一只宠物，给它取名，陪它玩耍和训练。</p>
       </section>
 
       <section class="panel">
@@ -65,7 +65,7 @@ onBeforeUnmount(() => stop());
     }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: var(--font-body); color: var(--ink); min-height: 100vh;
-      background: radial-gradient(circle at top left, rgba(204,106,45,0.14), transparent 22%),
+      background: radial-gradient(circle at top left, color-mix(in srgb, var(--accent) 14%, transparent), transparent 22%),
         radial-gradient(circle at bottom right, rgba(142,67,23,0.08), transparent 24%),
         linear-gradient(180deg, #f8f4ed 0%, var(--bg) 100%); }
     .topbar { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(12px);
@@ -77,11 +77,11 @@ onBeforeUnmount(() => stop());
     .nav a { color: var(--muted); text-decoration: none; font-size: 0.96rem; font-weight: 700; }
     .nav a:hover { color: var(--accent-dark); }
     .wrap { max-width: 1000px; margin: 0 auto; padding: 36px 24px 90px; }
-    .hero { background: var(--paper); border: 1px solid rgba(229,219,207,0.96); border-radius: 26px; padding: 30px 36px; margin-bottom: 22px; box-shadow: var(--shadow); }
+    .hero { margin-bottom: 24px; }
     .eyebrow { letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent-dark); font-size: 12px; font-weight: 700; margin-bottom: 12px; }
     .hero h1 { margin: 0 0 8px; font-size: clamp(2rem,4vw,2.8rem); }
     .hero p { margin: 0; max-width: 60ch; color: var(--muted); line-height: 1.8; }
-    .panel { background: var(--card); border: 1px solid rgba(229,219,207,0.96); border-radius: 20px; box-shadow: var(--shadow); padding: 22px 24px; margin-bottom: 20px; }
+    .panel { background: var(--card); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); padding: 22px 24px; margin-bottom: 20px; }
     .panel h2 { margin: 0 0 14px; font-size: 1.25rem; }
     .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 18px; border-radius: 999px; border: none; cursor: pointer; font: inherit; font-weight: 700; text-decoration: none; color: var(--ink); transition: transform 160ms ease; }
     .button:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -94,11 +94,11 @@ onBeforeUnmount(() => stop());
     .msg { min-height: 18px; font-size: 0.9rem; line-height: 1.6; color: var(--muted); }
     .msg.error { color: var(--danger); } .msg.success { color: #2f6b30; }
     .form-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-    .field input { padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fffefb; font: inherit; font-size: 1rem; }
-    .field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(204,106,45,0.14); }
+    .field input { padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); font: inherit; font-size: 1rem; }
+    .field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
 
-    .pet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
-    .pet-card { background: var(--card); border: 1px solid rgba(229,219,207,0.96); border-radius: 18px; box-shadow: var(--shadow); padding: 18px; text-align: center; }
+    .pet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 16px; }
+    .pet-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); padding: 18px; text-align: center; }
     .pet-stage { position: relative; width: 110px; margin: 0 auto 6px; }
     .pet-art { width: 110px; height: 110px; margin: 0 auto; cursor: pointer; }
     .pet-art:active { transform: scale(0.96); }
@@ -141,7 +141,7 @@ onBeforeUnmount(() => stop());
     .pet-foot { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
 
     .dex { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px; }
-    .dex-card { border: 1px solid var(--line); border-radius: 16px; padding: 14px; text-align: center; background: #fffefb; }
+    .dex-card { border: 1px solid var(--line); border-radius: 16px; padding: 14px; text-align: center; background: var(--card); }
     .dex-art { width: 84px; height: 84px; margin: 0 auto 6px; }
     .dex-card .t { font-weight: 800; }
     .dex-card .d { color: var(--muted); font-size: 0.82rem; line-height: 1.6; margin-top: 4px; }
