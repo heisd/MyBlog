@@ -110,11 +110,6 @@ export function summaryHtml(text) {
     .replace(/(^|[\s(])\*([^*\n]+)\*(?=$|[\s).,，。])/g, "$1<em>$2</em>");
 }
 
-export function cardCoverSrc(project) {
-  const src = String(project?.coverImage || "");
-  if (!src) return "";
-  if (project.id === "zhiyuan-x2-edu-humanoid" || /(?:^|\/)x2-cover\.svg(?:$|\?)/.test(src)) {
-    return "/assets/x2-card.svg";
-  }
-  return src;
+export function usesX2Diagram(project) {
+  return project.id === "zhiyuan-x2-edu-humanoid" || /(?:^|\/)x2-cover\.svg(?:$|\?)/.test(project.coverImage || "");
 }

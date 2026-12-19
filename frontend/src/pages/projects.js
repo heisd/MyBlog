@@ -1,4 +1,6 @@
-import { presentProject, summaryHtml, cardCoverSrc } from "../lib/project-copy.js";
+import x2Diagram from "../components/x2-diagram.html?raw";
+import "../styles/x2.css";
+import { presentProject, summaryHtml, usesX2Diagram } from "../lib/project-copy.js";
 import {
   canonicalizeTags,
   partitionFilters,
@@ -128,13 +130,14 @@ export function startPage() {
         .slice(0, 4)
         .map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`)
         .join("");
-      const cover = cardCoverSrc(project);
+      const diagram = usesX2Diagram(project);
+      const cover = project.coverImage;
       return `
-        <article class="card" style="--i:${index}">
-          <div class="cover${cover ? "" : " cover-empty"}">
+        <article class="card${diagram ? " x2-card" : ""}" style="--i:${index}">
+          <div class="cover${diagram || cover ? "" : " cover-empty"}">
             ${project.pinned ? '<span class="pin-badge">★ 置顶</span>' : ""}
             <span class="cover-ph">${firstChar(project.title)}</span>
-            ${cover ? `<img src="${escapeHtml(cover)}" alt=""
+            ${diagram ? x2Diagram : cover ? `<img src="${escapeHtml(cover)}" alt=""
                  loading="lazy" referrerpolicy="no-referrer"
                  onerror="this.classList.add('broken'); this.parentElement.classList.add('cover-fallback')">` : ""}
           </div>

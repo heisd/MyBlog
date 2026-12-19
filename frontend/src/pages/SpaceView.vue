@@ -184,7 +184,7 @@ onBeforeUnmount(() => stop());
     .space-page .profile-head .pbio { font-size: .92rem; }
     .space-columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; overflow-wrap: anywhere; }
     .space-columns h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 1.18rem; }
-    #post-count:not(:empty) { font: 600 13px system-ui; padding: 2px 9px; background: var(--card); border-radius: 12px; color: var(--accent-dark); }
+    #post-count:not(:empty) { font: 600 13px var(--font-body); padding: 2px 9px; background: var(--card); border-radius: 12px; color: var(--accent-dark); }
     .space-columns h2 a { margin-left: auto; color: var(--accent-dark); font-size: .88rem; text-decoration: none; }
     .space-columns h2 a:hover { text-decoration: underline; }
     .space-columns .empty {

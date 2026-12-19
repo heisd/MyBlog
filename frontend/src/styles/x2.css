@@ -1,0 +1,75 @@
+.x2-diagram {
+  --wire: color-mix(in srgb, var(--accent) 65%, var(--line));
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: 2rem 5%;
+  color: var(--ink);
+  background:
+    radial-gradient(color-mix(in srgb, var(--accent-dark) 14%, transparent) 1px, transparent 1.2px) center / 15px 15px,
+    linear-gradient(140deg, var(--bg), color-mix(in srgb, var(--accent) 14%, var(--card)));
+}
+.x2-console {
+  display: flex;
+  align-items: center;
+  gap: .6em;
+  background: var(--accent-dark);
+  color: white;
+  font-weight: 600;
+  padding: .75em 1.2em;
+  border-radius: 12px;
+}
+.x2-console svg { width: 1.5em; }
+.x2-bus {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding-left: 4.5em;
+  height: 2.5rem;
+  color: var(--accent-dark);
+  font: 600 .78rem var(--font-body);
+}
+.x2-bus::before, .x2-boards span::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  height: 100%;
+  border-left: 2px solid var(--wire);
+  transform: translateX(-50%);
+}
+.x2-boards {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100%, 25rem);
+  padding-top: 1.25rem;
+}
+.x2-boards::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(100% / 6 - 1px) auto;
+  height: .8rem;
+  border: 2px solid var(--wire);
+  border-bottom: none;
+  border-radius: 9px 9px 0 0;
+}
+.x2-boards span {
+  position: relative;
+  margin: 0 4%;
+  padding: .65rem 0;
+  border-radius: 12px;
+  text-align: center;
+  background: var(--card);
+  box-shadow: 0 5px 12px color-mix(in srgb, var(--ink) 8%, transparent);
+  font-size: .85rem;
+}
+.x2-boards span::before { bottom: 100%; height: .5rem; }
+.x2-boards span:nth-child(2)::before { height: 1.25rem; }
+.x2-boards b { display: block; margin-bottom: .2em; font-size: 1.15rem; color: var(--accent-dark); }
+.x2-card .cover { aspect-ratio: auto; background: var(--bg); }
+.x2-card .pin-badge { background: var(--accent-btn); box-shadow: none; }
+.x2-card .x2-diagram { padding-top: 3.25rem; }
+.x2-card .tag { background: var(--bg); color: var(--accent-dark); padding-inline: 8px; }
+.x2-card .link { color: var(--accent-dark); }
+.x2-card .summary { display: block; overflow: visible; text-wrap: balance; }
+.x2-card .tags { gap: 6px; }

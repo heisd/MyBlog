@@ -4,10 +4,8 @@ import { startPage } from "./home.js";
 import SiteHeader from "../components/SiteHeader.vue";
 import SiteFooter from "../components/SiteFooter.vue";
 
-const x2Thumb = "/assets/x2-card.svg";
-function hideThumb(event) {
-  event.currentTarget.remove();
-}
+import x2Diagram from "../components/x2-diagram.html?raw";
+import "../styles/x2.css";
 
 let stop = () => {};
 onMounted(() => {
@@ -201,11 +199,14 @@ onBeforeUnmount(() => stop());
       </div>
       <div class="project-grid">
         <a class="project-card project-card-lead" href="/project/zhiyuan-x2-edu-humanoid" data-project-title="智元 X2 教育人形机器人">
-          <img class="project-thumb" :src="x2Thumb" alt="" @error="hideThumb">
-          <span class="project-tag">当前重点</span>
-          <h3>智元 X2 教育人形机器人</h3>
-          <p>一台用于课堂的人形机器人。电脑上的网页控制台通过 HTTP 连到三块板：SoC0 运动、SoC1 智能体、SoC2 语音。运动和语音已有代码。动作在人看着的时候做，并保留急停，不是无人值守的自主导航。</p>
-          <span class="project-more">查看项目 →</span>
+          <div class="x2-copy">
+            <span class="project-tag">当前重点</span>
+            <h3><span class="phrase">智元 X2</span> <span class="phrase">教育人形机器人</span></h3>
+            <p>网页控制台通过 HTTP 连接三块板。目前可以在课堂上调试机器人的动作和语音。</p>
+            <p class="x2-note">演示需专人看护，可随时急停。</p>
+            <span class="project-more">查看项目 →</span>
+          </div>
+          <div class="x2-visual" v-html="x2Diagram"></div>
         </a>
         <a class="project-card" href="/project/micro-ros-robot-control-system" data-project-title="Micro-ROS 机器人控制系统">
           <span class="project-tag">机器人控制</span>
@@ -569,7 +570,7 @@ onBeforeUnmount(() => stop());
       border-radius: 24px;
       color: #daf7ff;
       background: #102c41;
-      font: 13px/1.5 system-ui, sans-serif;
+      font: var(--body-weight) 13px/1.5 var(--font-body);
       pointer-events: none;
     }
     .stark-tagline::before {
@@ -866,14 +867,22 @@ onBeforeUnmount(() => stop());
 
     .project-card-lead {
       grid-column: 1 / -1;
+      grid-template-columns: 1fr 1fr;
+      padding: 0;
+      gap: 0;
+      overflow: hidden;
+      border-color: var(--line);
+      background: var(--card);
     }
-    .project-thumb {
-      width: 100%;
-      aspect-ratio: 16 / 10;
-      object-fit: cover;
-      object-position: center;
-      border-radius: 16px;
-      background: #f0ddc8;
+    .x2-copy { padding: clamp(22px, 3vw, 40px); }
+    .x2-copy .project-tag { background: var(--bg); }
+    .x2-copy h3 { margin: 14px 0; font-size: clamp(1.4rem, 2.2vw, 2rem); line-height: 1.45; }
+    .x2-copy .x2-note { font-size: .9rem; margin-top: .6em; }
+    .x2-copy .project-more { display: inline-block; margin-top: 20px; }
+    .x2-visual { display: grid; }
+    @media (max-width: 760px) {
+      .project-card-lead { grid-template-columns: 1fr; }
+      .x2-visual { grid-row: 1; }
     }
 
     .project-more {
