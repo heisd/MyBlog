@@ -42,7 +42,7 @@ onBeforeUnmount(() => stop());
       --danger: #b91c1c; --shadow: 0 22px 50px rgba(68,48,30,0.08);
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: Georgia, "Times New Roman", serif; color: var(--ink); min-height: 100vh;
+    body { margin: 0; font-family: var(--font-body); color: var(--ink); min-height: 100vh;
       background: radial-gradient(circle at top left, rgba(204,106,45,0.14), transparent 22%),
         radial-gradient(circle at bottom right, rgba(142,67,23,0.08), transparent 24%),
         linear-gradient(180deg, #f8f4ed 0%, var(--bg) 100%); }

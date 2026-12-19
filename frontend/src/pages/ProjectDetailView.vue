@@ -70,7 +70,7 @@ onBeforeUnmount(() => stop());
     html { scroll-padding-top: calc(var(--site-header-h, 72px) + 12px); }
     body {
       margin: 0;
-      font-family: Georgia, "Times New Roman", serif;
+      font-family: var(--font-body);
       color: var(--ink);
       background:
         radial-gradient(circle at top left, rgba(204,106,45,0.14), transparent 22%),
@@ -254,7 +254,7 @@ onBeforeUnmount(() => stop());
     .cv-modes[hidden] { display: none !important; }
     .cv-mode {
       border: none; background: transparent; color: var(--muted); cursor: pointer;
-      font-family: Georgia, "Times New Roman", serif; font-size: .78rem; font-weight: 700;
+      font-family: var(--font-body); font-size: .78rem; font-weight: 700;
       letter-spacing: .02em; padding: 4px 12px; border-radius: 999px;
     }
     .cv-mode:hover { color: var(--accent-dark); }

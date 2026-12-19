@@ -45,7 +45,7 @@ onBeforeUnmount(() => stop());
       min-height: 100vh;
       display: flex;
       flex-direction: column;
-      font-family: Georgia, "Times New Roman", serif;
+      font-family: var(--font-body);
       color: var(--ink);
       background:
         radial-gradient(circle at top left, rgba(204,106,45,0.14), transparent 22%),

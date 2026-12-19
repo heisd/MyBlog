@@ -19,7 +19,7 @@ onBeforeUnmount(() => stop());
       <div>
         <div class="eyebrow">My Space</div>
         <h1>我的空间</h1>
-        <p>草稿仅自己可见，发布后可在论坛分享。</p>
+        <p><span class="phrase">草稿仅自己可见，</span><span class="phrase">发布后可在论坛分享。</span></p>
       </div>
       <button type="button" class="button button-primary" id="new-btn" hidden>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 16 17 3l4 4-13 13-5 1zM14 6l4 4"/></svg>
@@ -146,7 +146,7 @@ onBeforeUnmount(() => stop());
       --danger: #b91c1c; --shadow: 0 22px 50px rgba(68,48,30,0.08);
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: Georgia, "Times New Roman", serif; color: var(--ink); min-height: 100vh;
+    body { margin: 0; font-family: var(--font-body); color: var(--ink); min-height: 100vh;
       background: radial-gradient(circle at top left, rgba(204,106,45,0.14), transparent 22%),
         radial-gradient(circle at bottom right, rgba(142,67,23,0.08), transparent 24%),
         linear-gradient(180deg, #f8f4ed 0%, var(--bg) 100%); }
@@ -167,9 +167,9 @@ onBeforeUnmount(() => stop());
       gap: 18px;
       margin-bottom: 26px;
     }
-    .space-intro .eyebrow { font: bold 12px Georgia, serif; letter-spacing: .22em; text-transform: uppercase; color: var(--accent-dark); }
+    .space-intro .eyebrow { font: bold 12px var(--font-heading); letter-spacing: .22em; text-transform: uppercase; color: var(--accent-dark); }
     .space-intro h1 { margin: 6px 0; font-size: clamp(2rem,4vw,2.6rem); }
-    .space-intro p { margin: 0; font-size: .94rem; color: var(--muted); }
+    .space-intro p { margin: 0; line-height: 1.75; font-size: .94rem; color: var(--muted); }
     .space-page #profile-panel {
       background:
         repeating-radial-gradient(ellipse 180px 130px at 88% 160%, transparent 0 14px, color-mix(in srgb, var(--accent) 12%, transparent) 15px 16px, transparent 17px 23px) right bottom / 44% 100% no-repeat,
@@ -198,6 +198,7 @@ onBeforeUnmount(() => stop());
       font-size: .92rem;
       line-height: 1.6;
     }
+    .space-columns .empty span { text-wrap: balance; }
     .space-columns .empty strong { font-size: 1.05rem; color: var(--ink); }
     .space-columns .empty svg { width: 72px; height: 64px; color: var(--accent-dark); margin-bottom: 4px; }
     @media (max-width: 760px) {
@@ -283,7 +284,7 @@ onBeforeUnmount(() => stop());
     /* 我的文章列表 */
     .post-card { background: var(--card); border: 1px solid rgba(229,219,207,0.96); border-radius: 18px;
       box-shadow: var(--shadow); padding: 18px 20px; margin-bottom: 14px; }
-    .post-card h3 { margin: 0 0 8px; font-size: 1.2rem; line-height: 1.3; }
+    .post-card h3 { margin: 0 0 8px; font-size: 1.2rem; line-height: 1.5; }
     .post-meta { font-size: 0.84rem; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
     .post-excerpt { margin: 0 0 14px; color: var(--muted); line-height: 1.7; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }

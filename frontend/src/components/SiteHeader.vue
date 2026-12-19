@@ -158,7 +158,7 @@ watch(() => route.fullPath, () => {
   background: var(--header-bg, #f7f3ec);
   border-bottom: 1px solid var(--line, #e5dbcf);
   color: var(--ink, #1f1f1f);
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-body);
 }
 .site-header-bar {
   max-width: 1160px;

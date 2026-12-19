@@ -93,7 +93,7 @@ onBeforeUnmount(() => {
 
     body {
       margin: 0;
-      font-family: Georgia, "Times New Roman", serif;
+      font-family: var(--font-body);
       color: var(--ink);
       background:
         radial-gradient(circle at top left, rgba(204,106,45,0.14), transparent 22%),
@@ -406,7 +406,7 @@ onBeforeUnmount(() => {
 
     .info-list .value {
       color: var(--muted);
-      word-break: break-all;
+      overflow-wrap: anywhere;
     }
 
     .info-list a.value {

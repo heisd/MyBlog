@@ -25,7 +25,8 @@ onBeforeUnmount(() => stop());
       <section>
         <div class="eyebrow">Personal Blog</div>
         <h1 aria-label="Heisd.Stark">Heisd.<br>Stark</h1>
-        <p class="lead">一名来自中国的机器人方向学生。我用这个博客记录自己在机器人控制、AI 辅助编程、软件实验和技术成长过程中的思考与实践。当前主要在做智元 X2 教育人形机器人。这里既是作品展示页，也是持续学习的数字空间。</p>
+        <p class="lead">一名来自中国的机器人方向学生。我用这个博客记录自己在机器人控制、<span class="phrase">AI 辅助编程、</span>软件实验和技术成长过程中的思考与实践。</p>
+        <p class="lead">当前主要在做<span class="phrase">智元 X2 教育人形机器人。</span><span class="phrase">这里既是作品展示页，</span><span class="phrase">也是持续学习的数字空间。</span></p>
         <div class="hero-actions">
           <a class="button button-primary" href="/projects">浏览项目</a>
         </div>
@@ -300,7 +301,7 @@ onBeforeUnmount(() => stop());
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      font-family: Georgia, "Times New Roman", serif;
+      font-family: var(--font-body);
       color: var(--ink);
       background:
         radial-gradient(circle at top left, rgba(204,106,45,0.14), transparent 22%),
@@ -383,17 +384,20 @@ onBeforeUnmount(() => stop());
       font-weight: 700;
     }
 
-    h1 {
+    .hero h1 {
+      font-family: var(--font-heading);
       margin: 0 0 18px;
       font-size: clamp(3rem, 7vw, 6rem);
       line-height: 0.92;
-      max-width: 7.2ch;
     }
 
+    .lead + .lead { margin-top: 0.8em; }
+
     .lead {
+      text-wrap: balance;
       margin: 0;
       color: var(--muted);
-      max-width: 60ch;
+      max-width: 34em;
       line-height: 1.9;
       font-size: 1.05rem;
     }
@@ -774,7 +778,7 @@ onBeforeUnmount(() => stop());
     .section h2 {
       margin: 0;
       font-size: clamp(2rem, 4vw, 3.2rem);
-      line-height: 1.12;
+      line-height: 1.3;
       text-wrap: balance;
     }
 
@@ -938,10 +942,6 @@ onBeforeUnmount(() => stop());
       .project-grid,
       .contact-grid {
         grid-template-columns: 1fr;
-      }
-
-      h1 {
-        max-width: none;
       }
 
       .section .hero-panel-title {

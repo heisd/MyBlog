@@ -22,7 +22,7 @@ const year = new Date().getFullYear();
   border-top: 1px solid rgba(229, 219, 207, 0.95);
   background: #f7f3ec;
   color: var(--muted, #6b625b);
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-body);
   font-size: 0.92rem;
 }
 .site-footer-inner {

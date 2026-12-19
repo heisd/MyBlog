@@ -5,6 +5,12 @@
 }
 
 :root {
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --serif: Georgia, "Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", serif;
+  --font-body: Georgia, var(--sans);
+  --font-heading: var(--serif);
+  --heading-weight: 700;
+  --heading-spacing: .025em;
   --accent-dark: #8e4317;
   --accent-btn: #9a4516;
 }
@@ -22,8 +28,33 @@ h3,
   scroll-margin-top: calc(var(--site-header-h, 72px) + 12px);
 }
 
-h1,
-h2 {
+html:lang(zh) {
+  line-break: strict;
+}
+
+main :is(h1, h2, h3, .pname) {
+  font-family: var(--font-heading);
+  font-weight: var(--heading-weight);
+  letter-spacing: var(--heading-spacing);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.site-header .site-brand {
+  font-family: var(--font-heading);
+}
+
+main :is(p, li, blockquote), .site-footer-tag {
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+main .phrase {
+  display: inline-block;
+  max-width: 100%;
+}
+
+main .button, .site-header a, .site-footer a {
   text-wrap: balance;
 }
 
@@ -46,6 +77,9 @@ button.button-primary:hover {
 }
 
 :root[data-theme="ocean"] {
+  --font-body: "Segoe UI", var(--sans);
+  --font-heading: "Avenir Next", var(--font-body);
+  --heading-spacing: 0;
   --bg: #deedf8;
   --ink: #162d40;
   --muted: #475f74;
@@ -56,6 +90,10 @@ button.button-primary:hover {
 }
 
 :root[data-theme="pine"] {
+  --font-body: "Avenir Next", "PingFang SC", var(--sans);
+  --font-heading: Optima, var(--font-body);
+  --heading-weight: 600;
+  --heading-spacing: .045em;
   --bg: #dfefe6;
   --ink: #17382d;
   --muted: #48665a;
@@ -66,6 +104,9 @@ button.button-primary:hover {
 }
 
 :root[data-theme="violet"] {
+  --font-body: "Palatino Linotype", Palatino, var(--serif);
+  --font-heading: var(--font-body);
+  --heading-spacing: .065em;
   --bg: #eee5fa;
   --ink: #322446;
   --muted: #655575;
@@ -76,6 +117,10 @@ button.button-primary:hover {
 }
 
 :root[data-theme="pink"] {
+  --font-body: ui-rounded, "PingFang SC", var(--sans);
+  --font-heading: "Arial Rounded MT Bold", var(--font-body);
+  --heading-spacing: .035em;
+  --heading-weight: 800;
   --bg: #fbe3ed;
   --ink: #442434;
   --muted: #785064;
