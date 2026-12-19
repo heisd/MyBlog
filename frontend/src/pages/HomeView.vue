@@ -32,9 +32,9 @@ onBeforeUnmount(() => stop());
       </section>
       <aside class="hero-panel">
         <div class="ironman">
+          <div class="im-dial" aria-hidden="true"></div>
           <div class="im-tilt" id="im-tilt">
-            <div class="im-stage" id="im-stage" role="button" tabindex="0" aria-label="点击钢铁侠互动">
-              <div class="im-quote" id="im-quote" aria-live="polite"></div>
+            <div class="im-stage" id="im-stage" role="button" tabindex="0" aria-label="钢铁侠飞行模式" aria-pressed="false">
               <svg class="im-figure" id="im-figure" viewBox="0 0 200 480" role="img" aria-label="钢铁侠 Mark 85 全身飞行模型">
                 <defs>
                   <linearGradient id="imG" x1="0.15" y1="0" x2="0.45" y2="1"><stop offset="0%" stop-color="#ffeebf"/><stop offset="32%" stop-color="#f6c54b"/><stop offset="66%" stop-color="#d49a25"/><stop offset="100%" stop-color="#9a6912"/></linearGradient>
@@ -134,8 +134,9 @@ onBeforeUnmount(() => stop());
               </svg>
             </div>
           </div>
-          <div class="stark-label">Stark Industries · Mark 85</div>
-          <p class="stark-tagline">点击钢铁侠 🚀 起飞 / 降落 · 眼睛亮起并说一句</p>
+          <div class="im-quote" id="im-quote" aria-live="polite"></div>
+          <div class="stark-label">MARK 85</div>
+          <p class="stark-tagline"><span>待命 · 点击装甲起飞</span><span>飞行中 · 点击装甲降落</span></p>
         </div>
         <h2 class="hero-panel-title">欢迎来到我的博客</h2>
         <ul>
@@ -535,27 +536,98 @@ onBeforeUnmount(() => stop());
       0%, 100% { opacity: 0.85; filter: drop-shadow(0 0 4px rgba(204, 106, 45, 0.55)); }
       50% { opacity: 1; filter: drop-shadow(0 0 16px rgba(224, 136, 63, 0.95)); }
     }
-    .stark-label {
-      letter-spacing: 0.3em;
-      text-transform: uppercase;
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--accent-dark);
-    }
-    .stark-tagline {
-      margin: 2px 0 0;
-      color: var(--muted);
-      font-size: 0.82rem;
-      letter-spacing: 0.04em;
-    }
-
-    /* 钢铁侠全身模型（自包含 SVG，胸口电弧反应堆 + 发光眼，鼠标视差 3D 倾斜 + 悬浮）。 */
     .ironman {
+      --hud: #80eaff;
+      position: relative;
+      isolation: isolate;
       display: grid;
       justify-items: center;
-      gap: 12px;
-      padding: 6px 0 10px;
+      padding: 28px 0 16px;
+      border-radius: 20px;
       perspective: 950px;
+      background:
+        linear-gradient(#97dfff0c 1px, transparent 1px) center / 28px 28px,
+        linear-gradient(90deg, #97dfff0c 1px, transparent 1px) center / 28px 28px,
+        radial-gradient(ellipse at 50% 42%, #214663, #0b1c30 60%, #070f1c);
+    }
+    .stark-label {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      font: bold 12px monospace;
+      letter-spacing: .18em;
+      color: var(--hud);
+    }
+    .ironman .stark-tagline {
+      margin: 0;
+      padding: 6px 14px;
+      border: 1px solid #80eaff55;
+      border-radius: 24px;
+      color: #daf7ff;
+      background: #102c41;
+      font: 13px/1.5 system-ui, sans-serif;
+      pointer-events: none;
+    }
+    .stark-tagline::before {
+      content: "";
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      margin-right: 8px;
+      border-radius: 50%;
+      background: var(--hud);
+      box-shadow: 0 0 10px var(--hud);
+    }
+    .ironman:has(.flying) { --hud: #78ffce; }
+    .ironman:has(.flying) .stark-tagline span:first-child,
+    .ironman:not(:has(.flying)) .stark-tagline span:last-child { display: none; }
+    .im-dial {
+      position: absolute;
+      top: 43%;
+      translate: 0 -50%;
+      width: min(88%, 320px);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      border: 1px solid #80eaff50;
+      box-shadow: inset 0 0 36px #39cfff20, 0 0 0 10px #80eaff08;
+      pointer-events: none;
+    }
+    .im-dial::before, .im-dial::after {
+      content: "";
+      position: absolute;
+      inset: 4%;
+      border-radius: 50%;
+    }
+    .im-dial::before {
+      background: repeating-conic-gradient(var(--hud) 0 1deg, transparent 1deg 6deg);
+      mask: radial-gradient(closest-side, transparent 94%, #000 95%);
+      opacity: .55;
+    }
+    .im-dial::after {
+      inset: 12%;
+      border: 2px solid var(--hud);
+      border-inline-color: transparent;
+      opacity: .45;
+    }
+    .im-stage:focus-visible { outline: 2px solid var(--hud); border-radius: 16px; }
+    @media (prefers-reduced-motion: no-preference) {
+      .im-dial::before { animation: dial-turn 45s linear infinite; }
+      .im-dial::after { animation: dial-turn 14s linear infinite reverse; }
+      .ironman:has(.flying) .im-dial::after { animation-duration: 5s; }
+      .im-stage::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: linear-gradient(transparent, #80eaff33 95%, var(--hud)) center top / 100% 12% no-repeat;
+        animation: armor-scan 6s ease-in-out infinite;
+      }
+    }
+    @keyframes dial-turn { to { transform: rotate(360deg); } }
+    @keyframes armor-scan {
+      0%, 50%, 100% { opacity: 0; }
+      10%, 38% { opacity: .65; }
+      50%, 100% { background-position: center bottom; }
     }
     .im-tilt {
       transform-style: preserve-3d;
@@ -575,7 +647,7 @@ onBeforeUnmount(() => stop());
       height: auto;
       display: block;
       transform: translateZ(0);
-      filter: drop-shadow(0 22px 26px rgba(68, 48, 30, 0.36));
+      filter: drop-shadow(0 12px 16px #030913aa);
       transition: transform 600ms cubic-bezier(0.2, 0.8, 0.3, 1);
     }
     .im-stage.flying .im-figure { transform: translateZ(0) rotate(-12deg); }
@@ -657,7 +729,7 @@ onBeforeUnmount(() => stop());
     .im-quote {
       position: absolute;
       left: 50%;
-      bottom: 100%;
+      bottom: 5px;
       transform: translateX(-50%) translateY(10px);
       margin-bottom: 8px;
       max-width: 220px;
@@ -676,14 +748,9 @@ onBeforeUnmount(() => stop());
       transition: opacity 200ms ease, transform 200ms ease;
       z-index: 5;
     }
-    .im-quote::after {
-      content: "";
-      position: absolute;
-      top: 100%;
-      left: 50%;
-      transform: translateX(-50%);
-      border: 6px solid transparent;
-      border-top-color: #15161a;
+    .im-quote.show ~ .stark-tagline { visibility: hidden; }
+    @media (prefers-reduced-motion: reduce) {
+      .ironman .im-quote { transition: none; }
     }
     .im-quote.show {
       opacity: 1;
@@ -909,6 +976,10 @@ onBeforeUnmount(() => stop());
       .im-jet,
       .im-glow,
       .im-speed,
+      .im-stage.flying,
+      .im-stage.flying .im-jet,
+      .im-stage.flying .im-glow,
+      .im-stage.flying .im-speed,
       .im-stage.flying .im-core,
       .im-stage.launch .im-figure,
       .im-stage.landing .im-figure,

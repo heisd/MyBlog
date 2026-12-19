@@ -74,6 +74,7 @@ export function startPage() {
       // 点击：在「站立 ↔ 飞行」间切换，同时眼睛闪光并弹出对应台词。
       function speak() {
         var flying = stage.classList.toggle("flying");
+        stage.setAttribute("aria-pressed", String(flying));
         figure.classList.remove("flash");
         void figure.offsetWidth; // 重启动画
         figure.classList.add("flash");
