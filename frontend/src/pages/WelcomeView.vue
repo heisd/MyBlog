@@ -16,8 +16,8 @@ onBeforeUnmount(() => stop());
 
   <main class="wrap">
     <div class="eyebrow">Project Space</div>
-    <h1>欢迎来到项目空间</h1>
-    <p class="lead">公开项目可以直接看，不用先登录。登录后可以使用论坛、我的空间和会员功能。还没有账号？注册需要先用邮箱申请，管理员通过后再在这里设置密码。</p>
+    <h1>欢迎来到 Heisd.Stark</h1>
+    <p class="lead">登录后参与讨论、写文章、查看点赞记录。</p>
 
     <div class="auth-card" id="gate">
       <div class="tabs">
@@ -39,11 +39,17 @@ onBeforeUnmount(() => stop());
       </form>
 
       <form id="register-form" class="auth-form" hidden novalidate>
-        <p class="hint reg-apply" id="reg-apply">注册需先审批：请先用你的注册邮箱发邮件向管理员申请，通过后用同一邮箱在此设置密码即可完成注册。仅支持 Gmail / Outlook / QQ / 163 邮箱。</p>
         <label>邮箱
-          <input type="email" id="reg-email" autocomplete="email" required>
+          <input type="email" id="reg-email" placeholder="Gmail / Outlook / QQ / 163" autocomplete="email" required>
         </label>
-        <label>用户名（论坛公开身份，唯一）
+        <div class="cf-holder" id="reg-cf"></div>
+        <label for="reg-code">邮箱验证码</label>
+        <div class="code-row">
+          <input type="text" id="reg-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 位验证码" required>
+          <button class="button button-secondary" type="button" id="send-code">发送验证码</button>
+        </div>
+        <div class="auth-msg" id="reg-msg" role="status"></div>
+        <label>用户名
           <input type="text" id="reg-username" autocomplete="username" maxlength="20" placeholder="2~20 位中文 / 字母 / 数字 / 下划线" required>
         </label>
         <label>设置密码（≥ 8 位）
@@ -53,12 +59,11 @@ onBeforeUnmount(() => stop());
           <input type="password" id="reg-password2" autocomplete="new-password" required>
         </label>
         <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <div class="cf-holder" id="reg-cf"></div>
         <button class="button button-primary" type="submit">完成注册</button>
-        <div class="auth-msg" id="reg-msg"></div>
+
       </form>
 
-      <p class="hint" id="email-warn" style="margin-top:16px;"></p>
+
     </div>
 
     <div class="auth-card entered" id="entered" hidden>
@@ -79,7 +84,7 @@ onBeforeUnmount(() => stop());
             <tbody>
               <tr><td>浏览项目归档</td><td class="yes">✓</td><td class="yes col-vip">✓</td></tr>
               <tr><td>查看项目正文 / 演示视频</td><td class="yes">✓</td><td class="yes col-vip">✓</td></tr>
-              <tr><td>登录后只读浏览私有仓库源码</td><td class="yes">✓</td><td class="yes col-vip">✓</td></tr>
+              <tr><td>新账号只读浏览私有仓库源码</td><td class="no">—</td><td class="yes col-vip">✓</td></tr>
               <tr><td>悬浮 AI 助手</td><td class="no">—</td><td class="yes col-vip">✓</td></tr>
               <tr><td>优先解答 / 后续新功能</td><td class="no">—</td><td class="yes col-vip">✓</td></tr>
             </tbody>
@@ -192,7 +197,13 @@ onBeforeUnmount(() => stop());
     }
     .auth-form input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
     .code-row { display: flex; gap: 10px; }
-    .code-row input { flex: 1; }
+    .code-row input { flex: 1; min-width: 0; }
+    .auth-form { grid-template-columns: minmax(0,1fr); }
+    .auth-form .cf-holder:empty, .auth-form .auth-msg:empty { display: none; }
+    .auth-form .auth-msg { overflow-wrap: anywhere; }
+    #send-code { padding: 10px 14px; color: var(--accent-dark); background: var(--card); border-color: var(--line); border-radius: 12px; }
+    .wrap:has(#gate) { width: 100%; }
+    .wrap:has(#gate) h1 { font-size: clamp(1.55rem,4vw,2.4rem); line-height: 1.25; }
     .hp { position: absolute; left: -9999px; top: -9999px; width: 1px; height: 1px; opacity: 0; }
     .button {
       position: relative; overflow: hidden;

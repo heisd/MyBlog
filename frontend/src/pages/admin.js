@@ -316,31 +316,6 @@ export function startPage() {
       }
     });
 
-    // 仅放行注册（建「待认领」普通账号，不开通会员）
-    document.getElementById("visitor-approve-btn").addEventListener("click", async () => {
-      const emailEl = document.getElementById("visitor-add-email");
-      const email = (emailEl.value || "").trim().toLowerCase();
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-        setMessage("请输入正确的邮箱。", true);
-        return;
-      }
-      try {
-        const response = await authFetch(`${API_BASE}/api/admin/visitors`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email }),
-        });
-        const result = await parseJsonResponse(response);
-        if (!response.ok) throw new Error(result.message || "放行失败。");
-        emailEl.value = "";
-        setMessage("已放行该邮箱，本人可用它在登录页设置密码完成注册。");
-        await loadVisitors();
-      } catch (error) {
-        setMessage(error.message, true);
-      }
-    });
-
-    // 手动添加会员（邮箱可未注册）
     document.getElementById("visitor-add-btn").addEventListener("click", async () => {
       const emailEl = document.getElementById("visitor-add-email");
       const email = (emailEl.value || "").trim().toLowerCase();
@@ -358,7 +333,7 @@ export function startPage() {
         const result = await parseJsonResponse(response);
         if (!response.ok) throw new Error(result.message || "添加失败。");
         emailEl.value = "";
-        setMessage(result.pending ? `已添加待认领会员（${months} 个月）。` : `已授予 / 续费 ${months} 个月会员。`);
+        setMessage(`已授予 / 续费 ${months} 个月会员。`);
         await loadVisitors();
       } catch (error) {
         setMessage(error.message, true);

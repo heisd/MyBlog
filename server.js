@@ -1,4 +1,6 @@
 const express = require("express");
+const { likedContent } = require("./lib/liked-content");
+const { createProjectLikes } = require("./lib/project-likes");
 const { publicX2Copy } = require("./lib/x2-copy");
 const { findVisiblePost } = require("./lib/forum-post");
 const cors = require("cors");
@@ -9,7 +11,7 @@ const dns = require("dns");
 const multer = require("multer");
 const { createClient } = require("@supabase/supabase-js");
 const { registerRepoPreviewRoutes } = require("./lib/repo-preview");
-const { classifyRepoVisibility, repoReadDecision, shapeRepoFields } = require("./lib/repo-access");
+const { hasPrivateAccess, classifyRepoVisibility, repoReadDecision, shapeRepoFields } = require("./lib/repo-access");
 
 // Render 容器没有 IPv6 出网能力，而 smtp.qq.com 等主机会解析到 IPv6 地址，
 // 导致连接报 ENETUNREACH。强制 DNS 优先返回 IPv4，避免走 IPv6。
@@ -138,6 +140,21 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   },
 });
 
+const projectLikes = createProjectLikes(supabase.storage);
+
+function likeActor(req) {
+  return req.visitor?.email || (req.adminSession ? "__admin__" : null);
+}
+
+async function withProjectLikes(projects, req) {
+  try {
+    return await projectLikes.read(projects, likeActor(req));
+  } catch (error) {
+    console.warn("Project likes unavailable:", error.message);
+    return projects.map(project => ({ ...project, likesUnavailable: true }));
+  }
+}
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
@@ -198,6 +215,7 @@ async function getMailTransporter() {
       host,
       port: SMTP_PORT,
       secure: SMTP_SECURE,
+      requireTLS: !SMTP_SECURE,
       ...(servername ? { servername } : {}),
       auth: { user: SMTP_USER, pass: SMTP_PASS },
       // 加超时，避免 SMTP 配错/被拦时 sendMail 默认要卡 2 分钟，
@@ -490,6 +508,8 @@ function verifyPassword(password, stored) {
 }
 
 // 内存状态：各类限流计数 + 一次性表单令牌
+const codes = require("./lib/registration-codes").registrationCodes();
+const codeRequests = new Map();
 const registerByIp = new Map();
 const loginByKey = new Map();
 const usedFormTokens = new Map();
@@ -514,7 +534,8 @@ function hitWindow(map, key, windowMs, max) {
 
 setInterval(() => {
   const now = Date.now();
-  for (const map of [registerByIp, loginByKey]) {
+  codes.prune();
+  for (const map of [registerByIp, loginByKey, codeRequests]) {
     for (const [k, v] of map) if (now - v.start > 60 * 60 * 1000) map.delete(k);
   }
   for (const [k, expiry] of usedFormTokens) if (now > expiry) usedFormTokens.delete(k);
@@ -620,13 +641,13 @@ async function visitorIsMember(email) {
   return (await getMemberInfo(email)).member;
 }
 
-// 授予/续费会员 months 个月（在现有有效期基础上叠加）。账号不存在则用空密码占位创建（手动添加会员，本人后续注册认领）。
+// 授予/续费会员 months 个月（在现有有效期基础上叠加），仅限已注册用户。
 // 列未迁移时抛出 code=MIGRATION_REQUIRED。
 async function grantMembershipMonths(email, months) {
   months = Math.max(1, Math.min(24, Number(months) || 1));
   const { data: existing, error: e1 } = await supabase
     .from("visitors")
-    .select("email, member_until")
+    .select("email, member_until, password_hash")
     .eq("email", email)
     .maybeSingle();
   if (e1) {
@@ -638,21 +659,9 @@ async function grantMembershipMonths(email, months) {
     base = new Date(existing.member_until).getTime();
   }
   const memberUntil = new Date(base + months * 30 * 24 * 60 * 60 * 1000).toISOString();
-  let data, error;
-  if (existing) {
-    ({ data, error } = await supabase
-      .from("visitors")
-      .update({ member_until: memberUntil })
-      .eq("email", email)
-      .select("email, member_until")
-      .maybeSingle());
-  } else {
-    ({ data, error } = await supabase
-      .from("visitors")
-      .insert({ email, password_hash: "", member_until: memberUntil })
-      .select("email, member_until")
-      .maybeSingle());
-  }
+  if (!existing?.password_hash) throw Object.assign(new Error("账号尚未注册。"), { code: "NOT_REGISTERED" });
+  const { data, error } = await supabase.from("visitors")
+    .update({ member_until: memberUntil }).eq("email", email).select("email, member_until").single();
   if (error) {
     if (isMissingColumn(error)) { const err = new Error("MIGRATION_REQUIRED"); err.code = "MIGRATION_REQUIRED"; throw err; }
     throw error;
@@ -661,7 +670,6 @@ async function grantMembershipMonths(email, months) {
     email: data.email,
     memberUntil: data.member_until,
     member: data.member_until ? new Date(data.member_until).getTime() > Date.now() : false,
-    pending: !existing,
   };
 }
 
@@ -772,8 +780,20 @@ async function describeRepo(owner, repo) {
   return rememberRepoAccess(key, classified);
 }
 
-function denyRepoRead(res, desc, req) {
-  const decision = repoReadDecision({ visibility: desc.state, loggedIn: viewerLoggedIn(req) });
+async function privateRepoAccess(req, desc) {
+  if (req.adminSession || desc.state === "public") return true;
+  if (!req.visitor) return false;
+  if (!req.repoPermission) {
+    req.repoPermission = supabase.from("visitors").select("created_at,member_until")
+      .eq("email", req.visitor.email).maybeSingle()
+      .then(({ data, error }) => !error && hasPrivateAccess(data))
+      .catch(() => false);
+  }
+  return req.repoPermission;
+}
+
+async function denyRepoRead(res, desc, req) {
+  const decision = repoReadDecision({ visibility: desc.state, loggedIn: viewerLoggedIn(req), privateAccess: await privateRepoAccess(req, desc) });
   if (!decision) return false;
   res.status(decision.status).json({ message: decision.message, code: decision.code });
   return true;
@@ -800,7 +820,7 @@ async function loadRepoForRead(req, res) {
     res.status(502).json({ message: "读取仓库失败，请稍后再试。" });
     return null;
   }
-  if (denyRepoRead(res, desc, req)) return null;
+  if (await denyRepoRead(res, desc, req)) return null;
   return { repo, desc };
 }
 
@@ -835,6 +855,7 @@ async function applyRepoGate(req, item) {
     repoUrl,
     visibility: desc.state,
     loggedIn: viewerLoggedIn(req),
+    privateAccess: await privateRepoAccess(req, desc),
   });
   return { ...item, ...fields };
 }
@@ -1022,11 +1043,10 @@ function isValidEmail(value) {
 
 // 注册仅允许常见邮箱服务商（Gmail / Outlook / QQ / 163），避免一次性邮箱注册。
 const ALLOWED_EMAIL_DOMAINS = new Set(["gmail.com", "outlook.com", "hotmail.com", "qq.com", "163.com"]);
-function isAllowedEmailDomain(value) {
-  const email = String(value || "").trim().toLowerCase();
-  const at = email.lastIndexOf("@");
-  if (at < 0) return false;
-  return ALLOWED_EMAIL_DOMAINS.has(email.slice(at + 1));
+function validRegistrationEmail(email) {
+  const [local, domain] = email.split("@");
+  return isValidEmail(email) && ALLOWED_EMAIL_DOMAINS.has(domain) &&
+    /^[a-z0-9_+.-]{1,64}$/.test(local) && !local.startsWith(".") && !local.endsWith(".") && !local.includes("..");
 }
 
 // ===== 用户名（论坛身份）：站内唯一标识。2~20 位，允许中文 / 字母 / 数字 / 下划线 / 连字符。=====
@@ -1647,6 +1667,7 @@ app.post("/api/uploads/document", requireAdmin, documentUpload.single("document"
 });
 
 app.get("/api/access/config", (req, res) => {
+  res.set("Cache-Control", "no-store");
   const config = {
     turnstileSiteKey: TURNSTILE_SITE_KEY || null,
     emailConfigured: emailConfigured(),
@@ -1807,15 +1828,35 @@ app.post("/api/access/profile", requireVisitor, async (req, res) => {
   }
 });
 
+app.post("/api/access/send-code", async (req, res) => {
+  const email = normalizeEmail(req.body?.email);
+  if (!validRegistrationEmail(email)) return res.status(400).json({ message: "请输入有效的 Gmail、Outlook、QQ 或 163 邮箱。" });
+  if (!emailConfigured()) return res.status(503).json({ message: "站点尚未配置邮件服务，请联系站长。" });
+  if (!hitWindow(codeRequests, "ip:" + req.ip, 3600000, 20)) {
+    return res.status(429).json({ message: "请求过于频繁，请稍后再试。" });
+  }
+  if (!(await verifyHuman(req))) return res.status(400).json({ message: "人机验证未通过，请稍等几秒再试。" });
+  if (!hitWindow(codeRequests, "email:" + email, 3600000, 6)) {
+    return res.status(429).json({ message: "该邮箱请求过于频繁，请稍后再试。" });
+  }
+  try {
+    const sent = await codes.send(email, code => sendEmailMessage({
+      to: email, subject: "Heisd.Stark 注册验证码",
+      text: `你的注册验证码是 ${code}，10 分钟内有效。请勿转发给他人。如非本人操作，请忽略此邮件。`,
+    }));
+    if (!sent) return res.status(429).json({ message: "请在上次发送 60 秒后重试。" });
+    return res.json({ sent: true });
+  } catch {
+    return res.status(502).json({ message: "验证码发送失败，请稍后重试或联系站长。" });
+  }
+});
+
 app.post("/api/access/register", async (req, res) => {
   const email = normalizeEmail(req.body?.email);
   const password = String(req.body?.password || "");
   const username = normalizeUsername(req.body?.username);
 
-  if (!isValidEmail(email)) return res.status(400).json({ message: "邮箱格式不正确。" });
-  if (!isAllowedEmailDomain(email)) {
-    return res.status(400).json({ message: "仅支持 Gmail / Outlook / QQ / 163 邮箱注册。" });
-  }
+  if (!validRegistrationEmail(email)) return res.status(400).json({ message: "请输入有效的 Gmail、Outlook、QQ 或 163 邮箱。" });
   if (!isValidUsername(username)) {
     return res.status(400).json({ message: "用户名需为 2~20 位的中文、字母、数字、下划线或连字符。" });
   }
@@ -1831,50 +1872,28 @@ app.post("/api/access/register", async (req, res) => {
     return res.status(429).json({ message: "注册过于频繁，请稍后再试。" });
   }
 
-  if (!(await verifyHuman(req))) {
-    return res.status(400).json({ message: "人机验证未通过，请重试。" });
+  if (!codes.consume(email, req.body?.code)) {
+    return res.status(400).json({ message: "验证码错误或已失效，请核对邮箱与验证码，或重新获取。" });
   }
 
   try {
-    // 仅允许「已获后台审批」的邮箱注册：管理员预先放行后会生成空密码占位账号，本人在此设置密码认领（保留会员有效期）。
-    const { data: existing } = await supabase
-      .from("visitors")
-      .select("email, password_hash")
-      .eq("email", email)
-      .maybeSingle();
-    if (!existing) {
-      return res.status(403).json({
-        message: `该邮箱尚未获批。请先用此邮箱发邮件到 ${CONTACT_TO} 申请开通，管理员通过后即可在此设置密码完成注册。`,
-        fallbackEmail: CONTACT_TO,
-      });
-    }
-    if (existing.password_hash) {
+    const { data: existing, error: lookupError } = await supabase
+      .from("visitors").select("email,password_hash").eq("email", email).maybeSingle();
+    if (lookupError) throw lookupError;
+    if (existing?.password_hash) {
       return res.status(409).json({ message: "该邮箱已注册，请直接登录。" });
     }
 
-    // 用户名唯一性预检（真正的唯一性由数据库 lower(username) 唯一索引兜底）。
-    const { data: taken, error: takenErr } = await supabase
-      .from("visitors")
-      .select("email")
-      .eq("username", username)
-      .maybeSingle();
-    if (takenErr) {
-      if (isMissingColumn(takenErr)) {
-        return res.status(409).json({ message: "请先在 Supabase 执行 visitors.username 迁移。", code: "MIGRATION_REQUIRED" });
-      }
-      throw takenErr;
-    }
-    if (taken && taken.email !== email) {
-      return res.status(409).json({ message: "该用户名已被使用，请换一个。" });
-    }
-
-    const { error } = await supabase
-      .from("visitors")
-      .update({ password_hash: hashPassword(password), username })
-      .eq("email", email);
+    // Only claim old placeholders. Never overwrite credentials in a concurrent registration.
+    const fields = { username, password_hash: hashPassword(password) };
+    const write = existing
+      ? supabase.from("visitors").update(fields).eq("email", email).eq("password_hash", "")
+      : supabase.from("visitors").insert({ email, ...fields });
+    const { data, error } = await write.select("email").maybeSingle();
+    if (!error && !data) return res.status(409).json({ message: "账号已变更，请尝试登录。" });
     if (error) {
       if (error.code === "23505") {
-        return res.status(409).json({ message: "该用户名已被使用，请换一个。" });
+        return res.status(409).json({ message: "邮箱或用户名已被使用，请直接登录或更换后重新获取验证码。" });
       }
       if (isMissingColumn(error)) {
         return res.status(409).json({ message: "请先在 Supabase 执行 visitors.username 迁移。", code: "MIGRATION_REQUIRED" });
@@ -2044,7 +2063,7 @@ app.get("/api/admin/grant", (req, res) => {
         fetch('/api/admin/grant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token,months:months})})
           .then(function(r){return r.json();})
           .then(function(d){
-            if(d&&d.ok){msg.innerHTML='<span class="ok">✅ 已为 '+d.email+' 开通 '+d.months+' 个月会员，有效期至 '+new Date(d.memberUntil).toLocaleDateString('zh-CN')+'。</span>'+(d.pending?'<br><span class="note">该用户尚未注册，已建「待认领」会员账号，本人用此邮箱注册设密码后即可登录。</span>':'');}
+            if(d&&d.ok){msg.innerHTML='<span class="ok">✅ 已为 '+d.email+' 开通 '+d.months+' 个月会员，有效期至 '+new Date(d.memberUntil).toLocaleDateString('zh-CN')+'。</span>';}
             else{msg.innerHTML='<span class="err">'+((d&&d.message)||'开通失败')+'</span>';btns.forEach(function(x){x.disabled=false;});}
           })
           .catch(function(){msg.innerHTML='<span class="err">网络异常，请重试。</span>';btns.forEach(function(x){x.disabled=false;});});
@@ -2067,42 +2086,12 @@ app.post("/api/admin/grant", async (req, res) => {
     return res.json({ ok: true, months, ...result });
   } catch (error) {
     usedGrantTokens.delete(token);
+    if (error.code === "NOT_REGISTERED") return res.status(404).json({ message: "请先使用邮箱验证码注册。" });
     if (error.code === "MIGRATION_REQUIRED") {
       return res.status(409).json({ ok: false, message: "请先在 Supabase 执行 visitors.member_until 迁移。" });
     }
     console.error("Grant via link failed:", error.message);
     return res.status(500).json({ ok: false, message: "开通失败，请稍后再试或到后台手动操作。" });
-  }
-});
-
-// 后台：审批放行一个邮箱（建「待认领」普通账号，不开通会员）。
-// 用户用注册邮箱发邮件申请后，管理员在此放行；本人随后用该邮箱设置密码完成注册。
-app.post("/api/admin/visitors", requireAdmin, async (req, res) => {
-  const email = normalizeEmail(req.body?.email);
-  if (!isValidEmail(email)) return res.status(400).json({ message: "邮箱不正确。" });
-  if (!isAllowedEmailDomain(email)) {
-    return res.status(400).json({ message: "仅支持 Gmail / Outlook / QQ / 163 邮箱。" });
-  }
-  try {
-    const { data: existing, error: selErr } = await supabase
-      .from("visitors")
-      .select("email, password_hash")
-      .eq("email", email)
-      .maybeSingle();
-    if (selErr) throw selErr;
-    if (existing) {
-      if (existing.password_hash) {
-        return res.status(409).json({ message: "该邮箱已注册。" });
-      }
-      // 已是「待认领」占位账号，视为已放行（幂等）。
-      return res.json({ email, pending: true, approved: true });
-    }
-    const { error } = await supabase.from("visitors").insert({ email, password_hash: "" });
-    if (error) throw error;
-    return res.status(201).json({ email, pending: true, approved: true });
-  } catch (error) {
-    console.error("Approve visitor failed:", error.message);
-    return res.status(500).json({ message: "放行失败，请稍后再试。", error: error.message });
   }
 });
 
@@ -2158,10 +2147,11 @@ app.patch("/api/admin/visitors/:email", requireAdmin, async (req, res) => {
       return res.json({ email: data.email, memberUntil: null, member: false });
     }
 
-    // 授予 / 续费（账号不存在则占位创建）。
+    // 授予 / 续费（仅限已注册用户）。
     const result = await grantMembershipMonths(email, req.body?.extendMonths);
     return res.json(result);
   } catch (error) {
+    if (error.code === "NOT_REGISTERED") return res.status(404).json({ message: "该邮箱尚未注册，请让用户先验证邮箱。" });
     if (error.code === "MIGRATION_REQUIRED") {
       return res.status(409).json({ message: "请先在 Supabase 执行 visitors.member_until 迁移。" });
     }
@@ -2183,6 +2173,7 @@ app.delete("/api/admin/visitors/:email", requireAdmin, async (req, res) => {
       .maybeSingle();
     if (error) throw error;
     if (!data) return res.status(404).json({ message: "用户不存在。" });
+    await projectLikes.removeAccount(email).catch(err => console.warn("Project likes cleanup failed:", err.message));
     // 顺手清理该用户在论坛留下的点赞，避免删号后点赞数虚高（论坛表不存在时忽略）。
     const { error: likeErr } = await supabase.from("forum_post_likes").delete().eq("user_key", email);
     if (likeErr && !isMissingForumTable(likeErr)) {
@@ -2700,7 +2691,9 @@ app.get("/api/projects", attachViewer, async (req, res) => {
       throw error;
     }
 
-    return res.json(await Promise.all((data || []).map(async (row) => applyRepoGate(req, toListItem(publicX2Copy(row))))));
+    const items = await withProjectLikes((data || []).map(row => toListItem(publicX2Copy(row))), req);
+    res.set("Cache-Control", "private, no-store");
+    return res.json(await Promise.all(items.map(item => applyRepoGate(req, item))));
   } catch (error) {
     console.error("Failed to read projects:", error.message);
     return res.status(500).json({ message: "Failed to read projects", error: error.message });
@@ -2752,7 +2745,9 @@ app.get("/api/projects/:id", attachViewer, async (req, res) => {
       return res.status(404).json({ message: "Project not found" });
     }
 
-    return res.json(await applyRepoGate(req, publicX2Copy(data)));
+    const [project] = await withProjectLikes([publicX2Copy(data)], req);
+    res.set("Cache-Control", "private, no-store");
+    return res.json(await applyRepoGate(req, project));
   } catch (error) {
     console.error("Failed to read project:", error.message);
     return res.status(500).json({ message: "Failed to read project", error: error.message });
@@ -2929,6 +2924,7 @@ app.delete("/api/projects/:id", requireAdmin, async (req, res) => {
       return res.status(404).json({ message: "Project not found" });
     }
 
+    await projectLikes.removeProject(data.id).catch(err => console.warn("Project likes cleanup failed:", err.message));
     return res.json({ message: "Project deleted", project: data });
   } catch (error) {
     return res.status(500).json({ message: "Failed to delete project", error: error.message });
@@ -2946,6 +2942,36 @@ setInterval(() => {
   const now = Date.now();
   for (const [k, v] of forumWriteByEmail) if (now - v.start > FORUM_WINDOW_MS) forumWriteByEmail.delete(k);
 }, FORUM_WINDOW_MS).unref();
+
+app.get("/api/likes/:type", requireVisitor, async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  const { type } = req.params;
+  if (!["projects", "forum"].includes(type)) return res.sendStatus(404);
+  try {
+    const items = await likedContent(supabase, projectLikes, likeActor(req), type);
+    res.json({ items });
+  } catch (error) {
+    console.error("Load liked content failed:", error.message);
+    res.status(503).json({ message: "暂时无法加载点赞记录，请稍后重试。" });
+  }
+});
+
+app.put("/api/projects/:id/like", requireVisitor, async (req, res) => {
+  const actor = likeActor(req);
+  if (typeof req.body?.liked !== "boolean") return res.status(400).json({ message: "请选择点赞或取消点赞。" });
+  if (!hitWindow(forumWriteByEmail, `project-like:${actor}`, FORUM_WINDOW_MS, 300)) {
+    return res.status(429).json({ message: "操作过于频繁，请稍后再试。" });
+  }
+  try {
+    const { data, error } = await supabase.from("projects").select("*").eq("id", req.params.id).maybeSingle();
+    if (error) throw error;
+    if (!data || data.status === "draft") return res.status(404).json({ message: "项目未发布或已删除。" });
+    return res.json(await projectLikes.set(data.id, actor, req.body.liked));
+  } catch (error) {
+    console.error("Set project like failed:", error.message);
+    return res.status(503).json({ message: "暂时无法更新点赞，请稍后再试。" });
+  }
+});
 
 // 帖子列表（含每帖回复数）。倒序，最多 200 条。
 app.get("/api/forum/posts", requireVisitor, async (req, res) => {
@@ -3224,12 +3250,16 @@ app.get("/api/forum/mine", requireVisitor, async (req, res) => {
     const posts = data || [];
     const counts = {};
     const likeCounts = {};
+    const likedByMe = new Set();
     if (posts.length) {
       const ids = posts.map((p) => p.id);
       const { data: reps } = await supabase.from("forum_replies").select("post_id").in("post_id", ids);
       if (Array.isArray(reps)) for (const r of reps) counts[r.post_id] = (counts[r.post_id] || 0) + 1;
-      const { data: likes } = await supabase.from("forum_post_likes").select("post_id").in("post_id", ids);
-      if (Array.isArray(likes)) for (const l of likes) likeCounts[l.post_id] = (likeCounts[l.post_id] || 0) + 1;
+      const { data: likes } = await supabase.from("forum_post_likes").select("post_id, user_key").in("post_id", ids);
+      for (const like of likes || []) {
+        likeCounts[like.post_id] = (likeCounts[like.post_id] || 0) + 1;
+        if (like.user_key === likeActor(req)) likedByMe.add(like.post_id);
+      }
     }
     return res.json({
       posts: posts.map((p) => ({
@@ -3241,6 +3271,7 @@ app.get("/api/forum/mine", requireVisitor, async (req, res) => {
         updatedAt: p.updated_at,
         replyCount: counts[p.id] || 0,
         likeCount: likeCounts[p.id] || 0,
+        liked: likedByMe.has(p.id),
       })),
     });
   } catch (error) {
@@ -3324,14 +3355,18 @@ app.get("/api/users/:username", requireVisitor, async (req, res) => {
 
     const counts = {};
     const likeCounts = {};
+    const likedByMe = new Set();
     let totalReplies = 0;
     let totalLikes = 0;
     if (posts.length) {
       const ids = posts.map((p) => p.id);
       const { data: reps } = await supabase.from("forum_replies").select("post_id").in("post_id", ids);
       if (Array.isArray(reps)) for (const r of reps) counts[r.post_id] = (counts[r.post_id] || 0) + 1;
-      const { data: likes } = await supabase.from("forum_post_likes").select("post_id").in("post_id", ids);
-      if (Array.isArray(likes)) for (const l of likes) likeCounts[l.post_id] = (likeCounts[l.post_id] || 0) + 1;
+      const { data: likes } = await supabase.from("forum_post_likes").select("post_id, user_key").in("post_id", ids);
+      for (const like of likes || []) {
+        likeCounts[like.post_id] = (likeCounts[like.post_id] || 0) + 1;
+        if (like.user_key === likeActor(req)) likedByMe.add(like.post_id);
+      }
       for (const p of posts) { totalReplies += counts[p.id] || 0; totalLikes += likeCounts[p.id] || 0; }
     }
 
@@ -3390,6 +3425,7 @@ app.get("/api/users/:username", requireVisitor, async (req, res) => {
         createdAt: p.created_at,
         replyCount: counts[p.id] || 0,
         likeCount: likeCounts[p.id] || 0,
+        liked: likedByMe.has(p.id),
       })),
     });
   } catch (error) {
@@ -3478,12 +3514,16 @@ app.get("/api/feed", requireVisitor, async (req, res) => {
 
     const counts = {};
     const likeCounts = {};
+    const likedByMe = new Set();
     if (posts.length) {
       const ids = posts.map((p) => p.id);
       const { data: reps } = await supabase.from("forum_replies").select("post_id").in("post_id", ids);
       if (Array.isArray(reps)) for (const r of reps) counts[r.post_id] = (counts[r.post_id] || 0) + 1;
-      const { data: likes } = await supabase.from("forum_post_likes").select("post_id").in("post_id", ids);
-      if (Array.isArray(likes)) for (const l of likes) likeCounts[l.post_id] = (likeCounts[l.post_id] || 0) + 1;
+      const { data: likes } = await supabase.from("forum_post_likes").select("post_id, user_key").in("post_id", ids);
+      for (const like of likes || []) {
+        likeCounts[like.post_id] = (likeCounts[like.post_id] || 0) + 1;
+        if (like.user_key === likeActor(req)) likedByMe.add(like.post_id);
+      }
     }
     const authors = await fetchAuthorProfiles(posts.map((p) => p.author_email));
     return res.json({
@@ -3496,6 +3536,7 @@ app.get("/api/feed", requireVisitor, async (req, res) => {
         createdAt: p.created_at,
         replyCount: counts[p.id] || 0,
         likeCount: likeCounts[p.id] || 0,
+        liked: likedByMe.has(p.id),
       })),
     });
   } catch (error) {
@@ -4089,7 +4130,7 @@ app.post("/api/forum/posts/:id/like", requireVisitor, async (req, res) => {
     const post = await findVisiblePost(supabase, req.params.id, actor);
     if (!post) return res.status(404).json({ message: "帖子不存在。" });
 
-    // 已点过赞则取消，否则新增（toggle）。
+    // Older clients send no desired state and expect a toggle.
     const { data: existing, error: exErr } = await supabase
       .from("forum_post_likes")
       .select("user_key")
@@ -4103,22 +4144,20 @@ app.post("/api/forum/posts/:id/like", requireVisitor, async (req, res) => {
       throw exErr;
     }
 
-    let liked;
-    if (existing) {
+    const liked = typeof req.body?.liked === "boolean" ? req.body.liked : !existing;
+    if (existing && !liked) {
       const { error } = await supabase
         .from("forum_post_likes")
         .delete()
         .eq("post_id", post.id)
         .eq("user_key", key);
       if (error) throw error;
-      liked = false;
-    } else {
+    } else if (!existing && liked) {
       const { error } = await supabase
         .from("forum_post_likes")
         .insert({ post_id: post.id, user_key: key });
       // 并发下可能已被插入（主键冲突），按「已点赞」处理即可。
       if (error && error.code !== "23505") throw error;
-      liked = true;
     }
 
     const { count, error: cErr } = await supabase

@@ -1,3 +1,4 @@
+import { likeButton, bindLikes, updateLikeButtons } from "../lib/like-button.js";
 export function startPage() {
   const stops = [];
   const docAdd = Document.prototype.addEventListener;
@@ -266,7 +267,7 @@ export function startPage() {
     // ---- 我的文章列表 ----
     function cardHtml(p) {
       const badge = p.status === "published" ? '<span class="badge pub">● 已发布</span>' : '<span class="badge draft">● 草稿</span>';
-      const stats = p.status === "published" ? `<span>💬 ${p.replyCount || 0}</span><span>♥ ${p.likeCount || 0}</span>` : "";
+      const stats = p.status === "published" ? `<span>💬 ${p.replyCount || 0}</span>${likeButton(p)}` : "";
       const toggleLabel = p.status === "published" ? "转为草稿" : "发布到论坛";
       return `
         <article class="post-card" data-id="${escapeHtml(p.id)}">
@@ -276,13 +277,14 @@ export function startPage() {
           <div class="card-actions">
             <button type="button" class="button button-secondary" data-act="edit">编辑</button>
             <button type="button" class="button button-ghost" data-act="toggle">${toggleLabel}</button>
-            ${p.status === "published" ? '<a class="button button-ghost" href="/forum">在论坛查看</a>' : ""}
+            ${p.status === "published" ? '<a class="button button-ghost" href="/forum?post=' + encodeURIComponent(p.id) + '">在论坛查看</a>' : ""}
             <button type="button" class="button button-ghost button-danger" data-act="delete">删除</button>
           </div>
         </article>`;
     }
     let myPosts = [];
     async function loadMine() {
+      loadForumLiked();
       const wrap = document.getElementById("posts");
       wrap.innerHTML = `<div class="loading">正在加载…</div>`;
       try {
@@ -345,7 +347,7 @@ export function startPage() {
             <a class="author-link" href="/u/${encodeURIComponent(p.authorUsername || "")}">${avatarHtml(p.authorUsername, av)}<b>${escapeHtml(p.authorUsername || "")}</b></a>
             <span>${escapeHtml(fmtDate(p.createdAt))}</span>
             <span>💬 ${p.replyCount || 0}</span>
-            <span>♥ ${p.likeCount || 0}</span>
+            ${likeButton(p)}
           </div>
           <p class="post-excerpt">${escapeHtml(p.excerpt || "")}</p>
         </article>`;
@@ -390,6 +392,75 @@ export function startPage() {
     document.getElementById("md-toolbar").addEventListener("click", (e) => {
       const b = e.target.closest("button[data-md]"); if (b) applyMd(b.getAttribute("data-md"));
     });
+    const switches = document.querySelectorAll(".history-switch button");
+    for (const tab of switches) {
+      tab.addEventListener("click", () => {
+        for (const other of switches) {
+          other.setAttribute("aria-pressed", String(tab === other));
+          document.getElementById(other.getAttribute("aria-controls")).hidden = tab !== other;
+        }
+      });
+    }
+
+    function syncPost(id, data) {
+      for (const area of ["posts", "feed"]) {
+        updateLikeButtons(document.getElementById(area), encodeURIComponent(id), data);
+      }
+    }
+
+    function historyList(type) {
+      const projects = type === "projects";
+      const list = document.getElementById("liked-" + type);
+      const count = document.querySelector('[aria-controls="liked-' + type + '"] b');
+      let items = [], revision = 0;
+      function render() {
+        count.textContent = items.length;
+        list.innerHTML = items.map(item => {
+          const url = (projects ? "/project/" : "/forum?post=") + encodeURIComponent(item.id);
+          const meta = [item.author, fmtDate(item.likedAt)].filter(Boolean).join(" · ");
+          return `<div class="history-row">
+            <a href="${url}"><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(meta)}</small></a>
+            ${likeButton({ id: item.id, liked: true }, true)}
+          </div>`;
+        }).join("") || (projects
+          ? '<p>还没有赞过项目。 <a href="/projects">浏览项目 ↗</a></p>'
+          : '<p>还没有赞过帖子。 <a href="/forum">逛逛论坛 ↗</a></p>');
+      }
+      async function load() {
+        const request = ++revision;
+        try {
+          const r = await api("/api/likes/" + type, { headers: accessHeaders() }, { retries: 0 });
+          if (request !== revision) return;
+          if (!r.ok || !Array.isArray(r.data?.items)) throw new Error();
+          items = r.data.items;
+          render();
+        } catch {
+          if (request !== revision) return;
+          count.textContent = "—";
+          list.innerHTML = '<p>暂时无法加载点赞记录。 <button type="button" data-retry>重试</button></p>';
+          list.querySelector("[data-retry]").onclick = load;
+        }
+      }
+      bindLikes(list, API_BASE, accessHeaders, projects ? "project" : "post", (id, data) => {
+        if (!projects) syncPost(id, data);
+        if (data.liked) return load();
+        revision++;
+        items = items.filter(item => String(item.id) !== id);
+        render();
+      });
+      return load;
+    }
+    const loadProjectsLiked = historyList("projects");
+    const loadForumLiked = historyList("forum");
+    for (const area of ["posts", "feed"]) {
+      bindLikes(document.getElementById(area), API_BASE, accessHeaders, "post", (id, data) => {
+        syncPost(id, data);
+        loadForumLiked();
+      });
+    }
+    window.addEventListener("pageshow", event => {
+      if (event.persisted) window.location.reload();
+    });
     document.getElementById("posts").addEventListener("click", (e) => {
       const card = e.target.closest(".post-card"); if (!card) return;
       const id = card.dataset.id; const p = myPosts.find((x) => x.id === id); if (!p) return;
@@ -416,9 +487,7 @@ export function startPage() {
       document.getElementById("space-main").hidden = false;
       renderProfile();
       showUsernameGate(!me.username);
-      await loadProfile();
-      await loadMine();
-      await loadFeed();
+      await Promise.all([loadProjectsLiked(), loadProfile(), loadMine(), loadFeed()]);
     })();
   } finally {
     if (patched) {

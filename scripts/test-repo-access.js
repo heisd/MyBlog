@@ -93,3 +93,14 @@ test("a logged-in reader gets a safe token hint only when the token cannot read 
   assert.equal(missing.status, 503);
   assert.equal(missing.code, "NO_TOKEN");
 });
+
+test("self-service registration does not grant private repository access", () => {
+  const { hasPrivateAccess } = require("../lib/repo-access");
+  assert.equal(hasPrivateAccess({ created_at: "2026-12-18" }), true);
+  assert.equal(hasPrivateAccess({ created_at: "2026-12-20" }), false);
+  assert.equal(hasPrivateAccess({ created_at: "2026-12-20", member_until: "2027-01-01" }, Date.parse("2026-12-21")), true);
+  const viewer = { loggedIn: true, privateAccess: false };
+  assert.equal(repoReadDecision({ ...viewer, visibility: "private" }).status, 403);
+  assert.equal(repoReadDecision({ ...viewer, visibility: "public" }), null);
+  assert.equal(shapeRepoFields({ ...viewer, visibility: "private", repoUrl: "private" }).repoUrl, null);
+});

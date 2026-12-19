@@ -44,11 +44,10 @@ onBeforeUnmount(() => stop());
     </section>
 
     <section class="panel">
-      <h2>会员管理 / 注册审批</h2>
-      <p class="hint">注册需审批：用户用注册邮箱发邮件申请后，在此输入其邮箱放行。「仅放行注册」建普通账号（可浏览，不含会员权益）；「添加为会员」同时开通会员。会员（订阅制 · 按月）可看私有 GitHub 链接、用 AI 助手。点「+1 个月」续费，「取消会员」仅取消资格（保留账号），「删除」彻底移除账号。仅支持 Gmail / Outlook / QQ / 163 邮箱。</p>
+      <h2>会员管理</h2>
+      <p class="hint">用户通过邮箱验证码自行注册。可为已注册用户开通、续费或取消会员，取消会员会保留账号。</p>
       <div class="visitor-add">
-        <input type="email" id="visitor-add-email" placeholder="输入申请人邮箱" autocomplete="off" />
-        <button type="button" class="secondary" id="visitor-approve-btn">仅放行注册</button>
+        <input type="email" id="visitor-add-email" placeholder="输入已注册邮箱" autocomplete="off" />
         <select id="visitor-add-months" aria-label="会员月数">
           <option value="1">1 个月</option>
           <option value="3">3 个月</option>
@@ -57,7 +56,6 @@ onBeforeUnmount(() => stop());
         </select>
         <button type="button" class="primary" id="visitor-add-btn">添加为会员</button>
       </div>
-      <p class="hint" style="margin:6px 0 14px;">放行/添加的邮箱若尚未注册，会先建立一个「待认领」账号；本人用该邮箱在登录页设置密码后即可登录（会员有效期保留）。</p>
       <div id="visitor-list" class="project-list">
         <div class="project-card"><p>正在加载…</p></div>
       </div>

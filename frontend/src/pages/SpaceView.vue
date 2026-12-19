@@ -124,6 +124,18 @@ onBeforeUnmount(() => stop());
       </div>
     </section>
 
+    <section class="like-history" aria-labelledby="history-heading">
+      <div class="history-head">
+        <h2 id="history-heading">我赞过的</h2>
+        <div class="history-switch" role="group" aria-label="点赞分类">
+          <button type="button" aria-controls="liked-projects" aria-pressed="true">项目点赞 <b>—</b></button>
+          <button type="button" aria-controls="liked-forum" aria-pressed="false">论坛点赞 <b>—</b></button>
+        </div>
+      </div>
+      <div id="liked-projects" class="history-list" aria-live="polite">加载中…</div>
+      <div id="liked-forum" class="history-list" aria-live="polite" hidden>加载中…</div>
+    </section>
+
     <div class="space-columns">
       <section>
         <h2>我的文章 <span id="post-count"></span></h2>
@@ -140,6 +152,31 @@ onBeforeUnmount(() => stop());
 </template>
 
 <style>
+    .like-history { margin-bottom: 30px; }
+    .history-head, .history-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .history-head { flex-wrap: wrap; margin-bottom: 14px; }
+    .history-head h2 { margin: 0; font-size: 1.18rem; }
+    .history-switch { display: flex; padding: 3px; border-radius: 24px; background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+    .history-switch button { padding: 8px 15px; border: none; color: var(--accent-dark); background: transparent; border-radius: inherit; font: 600 .88rem var(--font-body); cursor: pointer; }
+    .history-switch button[aria-pressed=true] { background: var(--accent-btn); color: white; }
+    .history-switch b { margin-left: 4px; font-variant-numeric: tabular-nums; }
+    .history-list { overflow: auto; max-height: 20rem; padding: 0 20px; background: var(--card); color: var(--muted); border: 1px solid var(--line); border-radius: 18px; }
+    .history-list p { text-align: center; font-size: .94rem; padding: 6px 0; }
+    .history-list p a, .history-list button[data-retry] { color: var(--accent-dark); font: inherit; background: none; border: 0; cursor: pointer; text-decoration: underline; }
+    .history-row { padding: 15px 0; }
+    .history-row + .history-row { border-top: 1px solid var(--line); }
+    .history-row a { color: var(--ink); text-decoration: none; overflow-wrap: anywhere; line-height: 1.6; }
+    .history-row a:hover strong { color: var(--accent-dark); text-decoration: underline; }
+    .history-row small { color: var(--muted); display: block; margin-top: 3px; }
+    .history-row .like-control { flex: none; max-width: 8rem; }
+    .history-row .like-action[aria-pressed=true] { background: transparent; border-color: var(--line); color: var(--accent-dark); }
+    @media (max-width: 480px) {
+      .history-switch { width: 100%; }
+      .history-switch button { flex: 1; padding-inline: 6px; }
+      .history-list { padding-inline: 12px; }
+      .history-row .like-control { max-width: 6.8rem; }
+      .history-row .like-action { padding-inline: 8px; }
+    }
 :root {
       --bg: #f4efe7; --paper: rgba(255,253,247,0.92); --card: #fffdf8; --ink: #1f1f1f;
       --muted: #6b625b; --accent: #cc6a2d; --accent-dark: #8e4317; --line: #e5dbcf;

@@ -35,4 +35,25 @@ const router = createRouter({
   },
 });
 
+// Keep public project links reachable while making sign-in the home entry.
+router.beforeEach(async to => {
+  if (to.path !== "/") return;
+  for (const [key, path, header] of [
+    ["visitorAccessToken", "access", "X-Access-Token"],
+    ["adminToken", "auth", "Authorization"],
+  ]) {
+    const token = localStorage.getItem(key);
+    if (!token) continue;
+    try {
+      const response = await fetch("https://myblogbackend-njns.onrender.com/api/" + path + "/verify", {
+        headers: { [header]: path === "auth" ? "Bearer " + token : token },
+        signal: AbortSignal.timeout(12000),
+      });
+      if (response.ok && (await response.json()).authenticated) return;
+      if (response.status === 401) localStorage.removeItem(key);
+    } catch { /* Keep the session for a retry after a cold start. */ }
+  }
+  return { path: "/welcome", replace: true };
+});
+
 export default router;

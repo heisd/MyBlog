@@ -1,3 +1,4 @@
+import { likeButton, bindLikes } from "../lib/like-button.js";
 import x2Diagram from "../components/x2-diagram.html?raw";
 import "../styles/x2.css";
 import { presentProject, projectSummaryHtml, usesX2Diagram } from "../lib/project-copy.js";
@@ -136,8 +137,11 @@ export function startPage() {
           浏览源码（站内只读）
         </button></div>`;
       }
+      if (project.repoLocked) {
+        return '<div class="repo-locked">私有仓库源码仅限授权账号查看。<a class="repo-cta" href="/welcome">查看会员权益 →</a></div>';
+      }
       if (project.repoLogin) {
-        return `<div class="repo-locked">登录后可以在站内浏览这个仓库的源码。<a class="repo-cta" href="/welcome">登录后浏览 →</a></div>`;
+        return `<div class="repo-locked">请登录以确认源码访问权限。<a class="repo-cta" href="/welcome">登录后浏览 →</a></div>`;
       }
       return "";
     }
@@ -200,7 +204,10 @@ export function startPage() {
           ? '智元 X2 <span>教育人形机器人</span>'
           : escapeHtml(project.title);
         const heading = `
-          <div class="meta">${escapeHtml(project.date || "未设置日期")}</div>
+          <div class="meta project-meta">
+            <span>${escapeHtml(project.date || "未设置日期")}</span>
+            ${project.status === "draft" ? "" : likeButton(project)}
+          </div>
           <h1>${title}</h1>
           ${renderTags(project.tags)}`;
         const cover = !diagram && project.coverImage
@@ -218,6 +225,7 @@ export function startPage() {
             <div class="content">${project.content}</div>
           </article>
         `;
+        bindLikes(root.querySelector(".project-meta"), API_BASE, accessHeaders, "project");
         buildToc();
         renderMath(root.querySelector(".content"));
         setupPager(project.id);

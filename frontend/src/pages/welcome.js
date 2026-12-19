@@ -86,19 +86,12 @@ export function startPage() {
 
     window.onTurnstileLoad = function () {
       loginWidgetId = window.turnstile.render("#login-cf", { sitekey: window.__siteKey });
-      regWidgetId = window.turnstile.render("#reg-cf", { sitekey: window.__siteKey });
+      regWidgetId = window.turnstile.render("#reg-cf", { sitekey: window.__siteKey, size: "flexible" });
     };
 
     async function initHuman() {
       try {
         const cfg = await (await fetch(`${API_BASE}/api/access/config`)).json();
-        if (cfg.contactEmail) {
-          const note = document.getElementById("reg-apply");
-          if (note) {
-            const mailto = `mailto:${cfg.contactEmail}?subject=${encodeURIComponent("申请注册博客访问账号")}&body=${encodeURIComponent("你好，我想申请注册（请用本邮箱发送本邮件）。")}`;
-            note.innerHTML = `注册需先审批：请用你的注册邮箱发邮件到 <a href="${mailto}">${cfg.contactEmail}</a> 申请，管理员通过后用同一邮箱在此设置密码即可完成注册。仅支持 Gmail / Outlook / QQ / 163 邮箱。`;
-          }
-        }
         if (cfg.turnstileSiteKey) {
           turnstileEnabled = true;
           window.__siteKey = cfg.turnstileSiteKey;
@@ -133,7 +126,53 @@ export function startPage() {
     // 用户名规则（与后端保持一致）：2~20 位中文 / 字母 / 数字 / 下划线 / 连字符。
     const USERNAME_RE = /^[一-龥A-Za-z0-9_-]{2,20}$/;
 
-    // 注册提交（邮箱 + 用户名 + 密码；该邮箱需已由管理员审批放行）
+    const sendCode = document.getElementById("send-code");
+    const codeInput = document.getElementById("reg-code");
+    const emailInput = document.getElementById("reg-email");
+    let countdown;
+    stops.push(() => clearInterval(countdown));
+    emailInput.addEventListener("input", () => {
+      codeInput.value = "";
+      setMsg(regMsg, "");
+    });
+    sendCode.addEventListener("click", async () => {
+      const email = emailInput.value.trim();
+      if (!emailInput.reportValidity()) return;
+      if (!emailDomainAllowed(email)) return setMsg(regMsg, "仅支持 Gmail、Outlook、QQ 或 163 邮箱。", "error");
+      sendCode.disabled = true;
+      setMsg(regMsg, "正在发送验证码…");
+      try {
+        const res = await fetch(API_BASE + "/api/access/send-code", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, ...humanPayload("register") }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.sent) {
+          setMsg(regMsg, data.message || "发送失败，请重试。", "error");
+          sendCode.disabled = false;
+          return;
+        }
+        codeInput.value = "";
+        codeInput.focus();
+        setMsg(regMsg, "验证码已发送至 " + email + "，10 分钟内有效。", "success");
+        const until = Date.now() + 60000;
+        sendCode.textContent = "60 秒后重发";
+        countdown = setInterval(() => {
+          const left = Math.ceil((until - Date.now()) / 1000);
+          sendCode.textContent = left > 0 ? left + " 秒后重发" : "重新发送";
+          if (left <= 0) {
+            clearInterval(countdown);
+            sendCode.disabled = false;
+          }
+        }, 1000);
+      } catch {
+        sendCode.disabled = false;
+        setMsg(regMsg, "验证码发送失败，请稍后重试。", "error");
+      } finally {
+        resetTurnstile("register");
+      }
+    });
+
     registerForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       const email = document.getElementById("reg-email").value.trim();
@@ -142,6 +181,8 @@ export function startPage() {
       const pw2 = document.getElementById("reg-password2").value;
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setMsg(regMsg, "请输入有效的邮箱地址。", "error"); return; }
       if (!emailDomainAllowed(email)) { setMsg(regMsg, "仅支持 Gmail / Outlook / QQ / 163 邮箱。", "error"); return; }
+      const code = codeInput.value.trim();
+      if (!/^\d{6}$/.test(code)) { codeInput.focus(); return setMsg(regMsg, "请输入 6 位邮箱验证码。", "error"); }
       if (!USERNAME_RE.test(username)) { setMsg(regMsg, "用户名需为 2~20 位的中文、字母、数字、下划线或连字符。", "error"); return; }
       if (pw.length < 8) { setMsg(regMsg, "密码至少 8 位。", "error"); return; }
       if (pw !== pw2) { setMsg(regMsg, "两次输入的密码不一致。", "error"); return; }
@@ -151,13 +192,13 @@ export function startPage() {
       try {
         const res = await fetch(`${API_BASE}/api/access/register`, {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, username, password: pw, ...humanPayload("register") }),
+          body: JSON.stringify({ email, username, password: pw, code }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) { setMsg(regMsg, data.message || "注册失败。", "error"); submitBtn.disabled = false; resetTurnstile("register"); return; }
+        if (!res.ok) { setMsg(regMsg, data.message || "注册失败。", "error"); regMsg.scrollIntoView({block:"nearest"}); submitBtn.disabled = false; resetTurnstile("register"); return; }
         localStorage.setItem(TOKEN_KEY, data.token);
         setMsg(regMsg, "注册成功，正在进入…", "success");
-        leaveTo("/projects");
+        leaveTo("/");
       } catch {
         setMsg(regMsg, "网络异常，请稍后再试。", "error");
         submitBtn.disabled = false;
@@ -183,7 +224,7 @@ export function startPage() {
         if (!res.ok) { setMsg(loginMsg, data.message || "登录失败。", "error"); submitBtn.disabled = false; resetTurnstile("login"); return; }
         localStorage.setItem(TOKEN_KEY, data.token);
         setMsg(loginMsg, "登录成功，正在进入…", "success");
-        leaveTo("/projects");
+        leaveTo("/");
       } catch {
         setMsg(loginMsg, "网络异常，请稍后再试。", "error");
         submitBtn.disabled = false;

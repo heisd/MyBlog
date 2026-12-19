@@ -1,3 +1,4 @@
+import { likeButton, bindLikes } from "../lib/like-button.js";
 export function startPage() {
   const stops = [];
   const docAdd = Document.prototype.addEventListener;
@@ -84,7 +85,7 @@ export function startPage() {
             <p class="pbio">${u.bio ? escapeHtml(u.bio) : "这位用户还没有填写自我介绍。"}</p>
             <div class="stat-row">
               <span class="stat"><b>${u.postCount || 0}</b><span>文章</span></span>
-              <span class="stat"><b>${u.totalLikes || 0}</b><span>获赞</span></span>
+              <span class="stat"><b id="total-likes">${u.totalLikes || 0}</b><span>获赞</span></span>
               <span class="stat"><b>${u.totalReplies || 0}</b><span>讨论</span></span>
               <span class="stat"><b id="followers-n">${u.followers || 0}</b><span>粉丝</span></span>
               <span class="stat"><b>${u.following || 0}</b><span>关注</span></span>
@@ -106,7 +107,7 @@ export function startPage() {
           <div class="post-meta">
             <span>${escapeHtml(fmtDate(p.createdAt))}</span>
             <span class="badge">💬 ${p.replyCount || 0}</span>
-            <span class="badge">♥ ${p.likeCount || 0}</span>
+            ${likeButton(p)}
           </div>
           <p class="post-excerpt">${escapeHtml(p.excerpt || "")}</p>
         </article>`;
@@ -152,6 +153,11 @@ export function startPage() {
       } catch { btn.disabled = false; }
     }
 
+    bindLikes(document.getElementById("posts"), API_BASE, accessHeaders, "post", (id, data, previous) => {
+      const total = document.getElementById("total-likes");
+      currentUser.totalLikes = Math.max(0, (currentUser.totalLikes || 0) + data.likeCount - previous);
+      total.textContent = currentUser.totalLikes;
+    });
     document.getElementById("posts").addEventListener("click", (e) => {
       const card = e.target.closest(".post-card");
       if (card) window.location.href = "/forum?post=" + encodeURIComponent(card.dataset.id);

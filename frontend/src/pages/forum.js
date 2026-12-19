@@ -237,7 +237,8 @@ export function startPage() {
       try {
         // Retrying a toggle after a lost response can undo the original like.
         const res = await api("/api/forum/posts/" + encodeURIComponent(id) + "/like", {
-          method: "POST", headers: accessHeaders(),
+          method: "POST", headers: accessHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ liked: btn.getAttribute("aria-pressed") !== "true" }),
         }, { retries: 0 });
         if (res.status === 401) { window.location.href = "/welcome"; return; }
         if (!res.ok) {
