@@ -57,8 +57,8 @@ export function startPage() {
     function profileMsg() { return document.getElementById("profile-msg"); }
     function renderProfile() {
       document.getElementById("profile-avatar").innerHTML = avatarHtml(me && me.username, profile.avatar);
-      document.getElementById("profile-name").textContent = (me && (me.username || me.email)) || "我";
-      document.getElementById("profile-bio").textContent = profile.bio || "还没有自我介绍。点「编辑资料」写一句吧。";
+      document.getElementById("profile-name").textContent = ((me && (me.username || me.email)) || "我") + (me?.isAdmin ? "（站长）" : "");
+      document.getElementById("profile-bio").textContent = profile.bio || "添加一句介绍，让大家认识你。";
     }
     function setAvatarPreview(url) {
       document.getElementById("avatar-preview").innerHTML = avatarHtml(me && me.username, url);
@@ -178,11 +178,6 @@ export function startPage() {
       } catch {}
       return false;
     }
-    function renderMe() {
-      const el = document.getElementById("me");
-      if (!me) { el.textContent = ""; return; }
-      el.innerHTML = me.username ? `登录身份：<b>${escapeHtml(me.username)}</b>${me.isAdmin ? "（站长）" : ""}` : "登录身份：尚未设置用户名";
-    }
     function showUsernameGate(show) {
       document.getElementById("username-gate").hidden = !show;
       document.getElementById("new-btn").hidden = show || !me;
@@ -196,7 +191,7 @@ export function startPage() {
         const r = await api("/api/access/username", { method: "POST", headers: accessHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ username: u }) });
         if (!r.ok) { setMsg(msg, (r.data && r.data.message) || "保存失败。", "error"); btn.disabled = false; return; }
         me.username = r.data.username; localStorage.setItem("cachedUsername", r.data.username);
-        setMsg(msg, "已保存 ✓", "success"); renderMe(); showUsernameGate(false);
+        setMsg(msg, "已保存 ✓", "success"); renderProfile(); showUsernameGate(false);
       } catch { setMsg(msg, "网络异常，请稍后再试。", "error"); btn.disabled = false; }
     }
 
@@ -298,7 +293,18 @@ export function startPage() {
         if (!r.ok) throw new Error((r.data && r.data.message) || "加载失败。");
         if (r.data && r.data.needsMigration) { wrap.innerHTML = `<div class="error">论坛功能尚未初始化，请联系管理员在 Supabase 执行 forum 迁移。</div>`; return; }
         myPosts = (r.data && r.data.posts) || [];
-        if (!myPosts.length) { wrap.innerHTML = `<div class="empty">还没有文章。点右上角「写新文章」开始创作吧。</div>`; return; }
+        document.getElementById("post-count").textContent = myPosts.length;
+        if (!myPosts.length) {
+          wrap.innerHTML = `<div class="empty">
+            <svg viewBox="0 0 72 64" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+              <circle cx="36" cy="32" r="30" fill="currentColor" stroke="none" opacity=".08"/>
+              <path d="M20 12h32v40H20zM26 12v40M32 23h13M32 30h8M44 41l14-14 4 4-14 14-6 2z"/>
+            </svg>
+            <strong>还没有文章</strong>
+            <span>写下第一个想法，随时保存为草稿。</span>
+          </div>`;
+          return;
+        }
         wrap.innerHTML = myPosts.map(cardHtml).join("");
       } catch (e) { wrap.innerHTML = `<div class="error">${escapeHtml(e.message)}</div>`; }
     }
@@ -354,7 +360,17 @@ export function startPage() {
         if (r.data && r.data.needsMigration) { wrap.innerHTML = `<div class="empty">关注功能尚未初始化。</div>`; return; }
         feedAuthors = (r.data && r.data.authors) || {};
         const posts = (r.data && r.data.posts) || [];
-        if (!posts.length) { wrap.innerHTML = `<div class="empty">还没有关注动态。去 <a href="/forum">论坛</a> 发现感兴趣的作者，点开 TA 的主页关注一下吧。</div>`; return; }
+        if (!posts.length) {
+          wrap.innerHTML = `<div class="empty">
+            <svg viewBox="0 0 72 64" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+              <circle cx="36" cy="32" r="30" fill="currentColor" stroke="none" opacity=".08"/>
+              <circle cx="36" cy="32" r="18"/><ellipse cx="36" cy="32" rx="31" ry="8" transform="rotate(-25 36 32)"/><path d="M56 6v10M51 11h10M12 42v8M8 46h8"/>
+            </svg>
+            <strong>还没有关注动态</strong>
+            <span>关注作者后，新文章会出现在这里。</span>
+          </div>`;
+          return;
+        }
         wrap.innerHTML = posts.map(feedCardHtml).join("");
       } catch (e) { wrap.innerHTML = `<div class="error">${escapeHtml(e.message)}</div>`; }
     }
@@ -398,7 +414,7 @@ export function startPage() {
         return;
       }
       document.getElementById("space-main").hidden = false;
-      renderMe();
+      renderProfile();
       showUsernameGate(!me.username);
       await loadProfile();
       await loadMine();

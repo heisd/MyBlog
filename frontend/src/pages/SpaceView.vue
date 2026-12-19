@@ -14,14 +14,17 @@ onBeforeUnmount(() => stop());
 <template>
   <SiteHeader />
 
-  <main class="wrap">
-    <section class="hero">
+  <main class="wrap space-page">
+    <section class="space-intro">
       <div>
         <div class="eyebrow">My Space</div>
         <h1>我的空间</h1>
-        <p>这是你自己的写作空间。用下方写作器撰写文章，可保存为「草稿」（仅自己可见），也可一键「发布到论坛」与大家分享。</p>
+        <p>草稿仅自己可见，发布后可在论坛分享。</p>
       </div>
-      <div class="me" id="me"></div>
+      <button type="button" class="button button-primary" id="new-btn" hidden>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 16 17 3l4 4-13 13-5 1zM14 6l4 4"/></svg>
+        写新文章
+      </button>
     </section>
 
     <!-- 需要先设置用户名 -->
@@ -86,10 +89,6 @@ onBeforeUnmount(() => stop());
       </div>
     </section>
 
-    <div class="toolbar-top">
-      <button type="button" class="button button-primary" id="new-btn" hidden>✍ 写新文章</button>
-    </div>
-
     <!-- 写作器 -->
     <section class="panel" id="editor-panel" hidden>
       <h2 id="editor-title">写新文章</h2>
@@ -125,11 +124,16 @@ onBeforeUnmount(() => stop());
       </div>
     </section>
 
-    <h2 style="font-size:1.2rem;margin:6px 2px 14px;color:var(--accent-dark);">我的文章</h2>
-    <div id="posts"></div>
-
-    <h2 style="font-size:1.2rem;margin:26px 2px 14px;color:var(--accent-dark);">关注动态</h2>
-    <div id="feed"></div>
+    <div class="space-columns">
+      <section>
+        <h2>我的文章 <span id="post-count"></span></h2>
+        <div id="posts"></div>
+      </section>
+      <section>
+        <h2>关注动态 <a href="/forum">逛逛论坛 ↗</a></h2>
+        <div id="feed"></div>
+      </section>
+    </div>
     </div><!-- /#space-main -->
   </main>
   <SiteFooter />
@@ -155,15 +159,55 @@ onBeforeUnmount(() => stop());
     .nav a { color: var(--muted); text-decoration: none; font-size: 0.96rem; font-weight: 700; }
     .nav a:hover { color: var(--accent-dark); }
     .wrap { max-width: 1000px; margin: 0 auto; padding: 40px 24px 80px; }
-    .hero { background: var(--paper); border: 1px solid rgba(229,219,207,0.96); border-radius: 26px;
-      padding: 32px 36px; margin-bottom: 22px; box-shadow: var(--shadow);
-      display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
-    .eyebrow { letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent-dark); font-size: 12px; font-weight: 700; margin-bottom: 12px; }
-    .hero h1 { margin: 0 0 8px; font-size: clamp(2rem,4vw,2.8rem); line-height: 1.05; }
-    .hero p { margin: 0; max-width: 56ch; color: var(--muted); line-height: 1.8; }
-    .me { color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
-    .me b { color: var(--accent-dark); }
-
+    .space-intro {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin-bottom: 26px;
+    }
+    .space-intro .eyebrow { font: bold 12px Georgia, serif; letter-spacing: .22em; text-transform: uppercase; color: var(--accent-dark); }
+    .space-intro h1 { margin: 6px 0; font-size: clamp(2rem,4vw,2.6rem); }
+    .space-intro p { margin: 0; font-size: .94rem; color: var(--muted); }
+    .space-page #profile-panel {
+      background:
+        repeating-radial-gradient(ellipse 180px 130px at 88% 160%, transparent 0 14px, color-mix(in srgb, var(--accent) 12%, transparent) 15px 16px, transparent 17px 23px) right bottom / 44% 100% no-repeat,
+        linear-gradient(110deg, var(--card) 38%, color-mix(in srgb, var(--accent) 12%, var(--card)));
+      border-color: var(--line);
+      padding: 28px;
+      margin-bottom: 32px;
+    }
+    #profile-avatar { display: flex; border-radius: 50%; box-shadow: 0 0 0 4px var(--card), 0 0 0 5px var(--line); }
+    .space-page .profile-head .pinfo { min-width: 0; overflow-wrap: anywhere; }
+    .space-page .profile-head .pname { color: var(--ink); font-size: 1.35rem; }
+    .space-page .profile-head .pbio { font-size: .92rem; }
+    .space-columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; overflow-wrap: anywhere; }
+    .space-columns h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 1.18rem; }
+    #post-count:not(:empty) { font: 600 13px system-ui; padding: 2px 9px; background: var(--card); border-radius: 12px; color: var(--accent-dark); }
+    .space-columns h2 a { margin-left: auto; color: var(--accent-dark); font-size: .88rem; text-decoration: none; }
+    .space-columns h2 a:hover { text-decoration: underline; }
+    .space-columns .empty {
+      display: grid;
+      justify-items: center;
+      align-content: center;
+      gap: 8px;
+      min-height: 224px;
+      padding: 22px;
+      border-style: solid;
+      font-size: .92rem;
+      line-height: 1.6;
+    }
+    .space-columns .empty strong { font-size: 1.05rem; color: var(--ink); }
+    .space-columns .empty svg { width: 72px; height: 64px; color: var(--accent-dark); margin-bottom: 4px; }
+    @media (max-width: 760px) {
+      .wrap.space-page { padding: 24px 16px 60px; }
+      .space-columns { grid-template-columns: minmax(0,1fr); }
+      .space-page #profile-panel { padding: 20px; }
+      .space-page .profile-head .pinfo { flex: 1 1 120px; }
+      .space-page #edit-profile-btn { padding: 9px 14px; }
+      .space-columns .empty { min-height: 178px; }
+    }
     .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px;
       padding: 12px 20px; border-radius: 999px; border: none; cursor: pointer; font: inherit; font-weight: 700;
       text-decoration: none; color: var(--ink); transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease; }
@@ -177,7 +221,6 @@ onBeforeUnmount(() => stop());
     .button-danger { color: var(--danger); }
     @keyframes btn-flow { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
 
-    .toolbar-top { display: flex; justify-content: flex-end; margin-bottom: 18px; }
     .panel { background: var(--card); border: 1px solid rgba(229,219,207,0.96); border-radius: 20px;
       box-shadow: var(--shadow); padding: 22px 24px; margin-bottom: 20px; }
     .panel h2 { margin: 0 0 14px; font-size: 1.25rem; }
