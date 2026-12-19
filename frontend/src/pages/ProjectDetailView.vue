@@ -14,7 +14,6 @@ onBeforeUnmount(() => stop());
 <template>
   <div class="progress-bar" id="progress-bar"></div>
   <aside class="toc-panel" id="toc-panel" aria-label="目录"></aside>
-  <button class="toc-fab" id="toc-fab" type="button" aria-label="打开目录">☰ 目录</button>
   <div class="toc-backdrop" id="toc-backdrop"></div>
 
   <div class="cv-overlay" id="cv-overlay">
@@ -48,7 +47,10 @@ onBeforeUnmount(() => stop());
   <SiteHeader />
 
   <main class="wrap">
-    <a class="back" href="/projects">← 返回项目列表</a>
+    <nav class="project-tools" aria-label="项目导航">
+      <a class="back" href="/projects">← 返回项目列表</a>
+      <button class="toc-fab" id="toc-fab" type="button" aria-label="打开目录" aria-controls="toc-panel" aria-expanded="false">☰ 目录</button>
+    </nav>
     <div id="project-root" class="state">正在加载项目...</div>
   </main>
   <SiteFooter />
@@ -81,24 +83,17 @@ onBeforeUnmount(() => stop());
     .wrap {
       max-width: 900px;
       margin: 0 auto;
-      padding: 36px 24px 70px;
+      padding: 20px 24px 70px;
     }
+    .project-tools { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
     .back {
-      position: sticky;
-      top: calc(var(--site-header-h, 72px) + 8px);
-      z-index: 15;
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      min-height: 44px;
       color: var(--accent-dark);
-      font-weight: 800;
-      font-size: 1rem;
-      text-decoration: underline;
-      text-underline-offset: 3px;
-      margin-bottom: 22px;
-      padding: 6px 12px 6px 0;
-      background: linear-gradient(var(--card), var(--card)) padding-box;
-      transition: color 160ms ease, transform 160ms ease;
+      font-weight: 700;
+      text-decoration: none;
+      transition: transform 160ms ease;
     }
     .back:hover { color: var(--accent-dark); transform: translateX(-4px); }
     .back:focus-visible {
@@ -163,6 +158,29 @@ onBeforeUnmount(() => stop());
       border-left: 4px solid var(--accent);
       padding-left: 18px;
       margin-bottom: 28px;
+    }
+    .x2-detail article { --inset: clamp(20px, 4vw, 36px); padding: var(--inset); }
+    .x2-heading {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+      margin: calc(-1 * var(--inset)) calc(-1 * var(--inset)) 28px;
+      border-radius: 25px 25px 0 0;
+      overflow: hidden;
+      border-bottom: 1px solid var(--line);
+      background: var(--card);
+    }
+    .x2-heading > div:first-child { padding: var(--inset); align-self: center; }
+    .x2-heading h1 { font-size: clamp(2rem, 4.2vw, 2.85rem); line-height: 1.25; }
+    .x2-heading h1 span { display: block; margin-top: .3em; font-size: .58em; }
+    .x2-heading .tags { gap: 6px; margin: 20px 0 0; }
+    .x2-heading .tag { padding: 5px 10px; font-size: .82rem; }
+    .x2-detail .summary { font-size: 1rem; text-wrap: balance; overflow-wrap: anywhere; }
+    @media (max-width: 720px) {
+      .wrap { padding: 12px 14px 70px; }
+      .x2-heading { grid-template-columns: minmax(0, 1fr); margin-bottom: 22px; }
+      .x2-heading .x2-diagram { padding: 22px 3%; }
+      .x2-heading .tags { margin-top: 14px; }
+      .x2-detail .summary { padding-left: 12px; margin-bottom: 20px; text-wrap: pretty; }
     }
     .repo-link {
       display: inline-flex;
@@ -299,7 +317,7 @@ onBeforeUnmount(() => stop());
     }
     .content {
       line-height: 1.95;
-      color: #2c2722;
+      color: var(--ink);
       font-size: 1.05rem;
     }
     .content h1, .content h2, .content h3, .content h4 {
@@ -422,7 +440,7 @@ onBeforeUnmount(() => stop());
     .pager-empty { display: none; }
     .pager-hint {
       text-align: center;
-      color: #3f3832;
+      color: var(--muted);
       font-size: 0.95rem;
       font-weight: 700;
       margin-top: 14px;
@@ -433,7 +451,7 @@ onBeforeUnmount(() => stop());
       left: 0;
       height: 4px;
       width: 0;
-      background: linear-gradient(90deg, #cc6a2d, #e0883f);
+      background: linear-gradient(90deg, var(--accent-dark), var(--accent));
       box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 50%, transparent);
       z-index: 40;
       transition: width 90ms linear;
@@ -441,8 +459,8 @@ onBeforeUnmount(() => stop());
     .toc-panel {
       position: fixed;
       top: calc(var(--site-header-h, 72px) + 18px);
-      left: calc(50% + 470px);
-      width: 210px;
+      left: calc(50% + 460px);
+      width: min(210px, 50vw - 478px);
       max-height: 72vh;
       overflow-y: auto;
       padding: 16px 14px 16px 16px;
@@ -480,26 +498,18 @@ onBeforeUnmount(() => stop());
     }
     .toc-link.lvl-3 { padding-left: 20px; font-size: 0.86rem; }
     .toc-fab {
-      position: fixed;
-      right: 18px;
-      bottom: 86px;
-      z-index: 45;
       display: none;
       align-items: center;
-      gap: 6px;
-      padding: 12px 18px;
+      padding: 8px 16px;
       border-radius: 999px;
-      border: none;
-      background: var(--accent-btn);
-      color: #fff;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--accent-dark);
       font: inherit;
       font-weight: 700;
       cursor: pointer;
-      box-shadow: 0 10px 26px color-mix(in srgb, var(--accent) 45%, transparent);
-      transition: transform 150ms ease, box-shadow 150ms ease;
     }
-    .toc-fab:hover { transform: translateY(-2px); box-shadow: 0 14px 30px color-mix(in srgb, var(--accent) 50%, transparent); }
-    .toc-fab:active { transform: translateY(0) scale(0.97); }
+    .toc-fab:hover { border-color: var(--accent); }
     .toc-backdrop {
       position: fixed;
       inset: 0;
@@ -526,11 +536,13 @@ onBeforeUnmount(() => stop());
         max-height: 100%;
         border-radius: 18px 0 0 18px;
         padding-top: 54px;
+        visibility: hidden;
+        background: var(--card);
         transform: translateX(106%);
         transition: transform 280ms ease;
         z-index: 46;
       }
-      .toc-panel.show.open { transform: translateX(0); }
+      .toc-panel.show.open { visibility: visible; transform: translateX(0); }
       .toc-fab.show { display: inline-flex; }
       .toc-close {
         display: flex;

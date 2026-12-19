@@ -204,7 +204,7 @@ onBeforeUnmount(() => stop());
           <div class="x2-copy">
             <span class="project-tag">当前重点</span>
             <h3><span class="phrase">智元 X2</span> <span class="phrase">教育人形机器人</span></h3>
-            <p>网页控制台通过 HTTP 连接三块板。目前可以在课堂上调试机器人的动作和语音。</p>
+            <p>控制台通过 HTTP 连接三块板。运动和语音模块已有代码，<span class="phrase">SoC1 已有智能体与交互数据。</span></p>
             <p class="x2-note">演示需专人看护，可随时急停。</p>
             <span class="project-more">查看项目 →</span>
           </div>

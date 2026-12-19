@@ -1,6 +1,6 @@
 import x2Diagram from "../components/x2-diagram.html?raw";
 import "../styles/x2.css";
-import { presentProject, cardSummaryHtml, usesX2Diagram } from "../lib/project-copy.js";
+import { presentProject, projectSummaryHtml, usesX2Diagram } from "../lib/project-copy.js";
 import {
   canonicalizeTags,
   partitionFilters,
@@ -144,7 +144,7 @@ export function startPage() {
           <div class="content">
             <div class="meta">${escapeHtml(project.date || "未设置日期")}</div>
             <h2 class="title">${escapeHtml(project.title)}</h2>
-            <p class="summary">${cardSummaryHtml(project)}</p>
+            <p class="summary">${projectSummaryHtml(project)}</p>
             <div class="tags">
               ${tagsHtml}
               ${project.videoUrl ? '<span class="tag tag-soft">含演示视频</span>' : ""}

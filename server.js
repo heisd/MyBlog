@@ -1,4 +1,5 @@
 const express = require("express");
+const { publicX2Copy } = require("./lib/x2-copy");
 const { findVisiblePost } = require("./lib/forum-post");
 const cors = require("cors");
 const fs = require("fs/promises");
@@ -2699,7 +2700,7 @@ app.get("/api/projects", attachViewer, async (req, res) => {
       throw error;
     }
 
-    return res.json(await Promise.all((data || []).map(async (row) => applyRepoGate(req, toListItem(row)))));
+    return res.json(await Promise.all((data || []).map(async (row) => applyRepoGate(req, toListItem(publicX2Copy(row))))));
   } catch (error) {
     console.error("Failed to read projects:", error.message);
     return res.status(500).json({ message: "Failed to read projects", error: error.message });
@@ -2751,7 +2752,7 @@ app.get("/api/projects/:id", attachViewer, async (req, res) => {
       return res.status(404).json({ message: "Project not found" });
     }
 
-    return res.json(await applyRepoGate(req, data));
+    return res.json(await applyRepoGate(req, publicX2Copy(data)));
   } catch (error) {
     console.error("Failed to read project:", error.message);
     return res.status(500).json({ message: "Failed to read project", error: error.message });
@@ -4353,10 +4354,6 @@ async function insertPublicProjectIfMissing(project) {
 // Only rewrite a seed row when it still matches the previous public copy.
 // A later edit in the admin is left alone.
 const SEED_COPY_MARKERS = {
-  "zhiyuan-x2-edu-humanoid": {
-    summaryIncludes: "SoC1 仓库仍为空",
-    contentIncludes: "SoC1 的智能体仓库仍然是空的",
-  },
   "micro-ros-robot-control-system": {
     titleEquals: "Micro-ROS Robot Control System",
     contentIncludes: "This project focused on building a compact robot control system",
@@ -4510,7 +4507,7 @@ async function resolvePageSeo(req) {
     let robots = "";
     const applyProjectMeta = (project) => {
       title = `${project.title} | Heisd.Stark`;
-      description = String(project.summary || description).replace(/\s+/g, " ").trim().slice(0, 180);
+      description = String(publicX2Copy(project).summary || description).replace(/\s+/g, " ").trim().slice(0, 180);
       cover = absoluteAsset(origin, project.coverImage) || image;
     };
     try {

@@ -1,4 +1,6 @@
-import { presentProject, summaryHtml } from "../lib/project-copy.js";
+import x2Diagram from "../components/x2-diagram.html?raw";
+import "../styles/x2.css";
+import { presentProject, projectSummaryHtml, usesX2Diagram } from "../lib/project-copy.js";
 import { canonicalizeTags } from "../lib/project-filters.js";
 import { readHeaderOffset } from "../lib/header-offset.js";
 import "../lib/md-html.js";
@@ -83,7 +85,7 @@ export function startPage() {
       } catch (e) { /* 降级：保留源码 */ }
     }
     // KaTeX 脚本异步加载完成后，补渲染一次正文
-    window.addEventListener("load", () => renderMath(document.querySelector(".content")));
+    window.addEventListener("load", () => renderMath(document.querySelector("#project-root .content")));
 
     function delay(ms) {
       return new Promise((resolve) => setTimeout(resolve, ms));
@@ -193,16 +195,25 @@ export function startPage() {
         const canonical = document.querySelector('link[rel="canonical"]');
         if (canonical) canonical.setAttribute("href", `${location.origin}/project/${encodeURIComponent(project.id)}`);
 
-        root.className = "";
+        const diagram = usesX2Diagram(project);
+        const title = diagram && project.title === "智元 X2 教育人形机器人"
+          ? '智元 X2 <span>教育人形机器人</span>'
+          : escapeHtml(project.title);
+        const heading = `
+          <div class="meta">${escapeHtml(project.date || "未设置日期")}</div>
+          <h1>${title}</h1>
+          ${renderTags(project.tags)}`;
+        const cover = !diagram && project.coverImage
+          ? `<img class="cover" src="${escapeHtml(project.coverImage)}" alt="${escapeHtml(project.title)}"
+               referrerpolicy="no-referrer" onerror="this.style.display='none'">`
+          : "";
+        root.className = diagram ? "x2-detail" : "";
         root.innerHTML = `
-          <img class="cover" src="${escapeHtml(project.coverImage)}" alt="${escapeHtml(project.title)}"
-               referrerpolicy="no-referrer" onerror="this.style.display='none'">
+          ${cover}
           ${renderVideo(project.videoUrl)}
           <article>
-            <div class="meta">${escapeHtml(project.date || "未设置日期")}</div>
-            <h1>${escapeHtml(project.title)}</h1>
-            ${renderTags(project.tags)}
-            <div class="summary">${summaryHtml(project.summary)}</div>
+            ${diagram ? `<header class="x2-heading"><div>${heading}</div>${x2Diagram}</header>` : heading}
+            ${project.summary ? `<div class="summary">${projectSummaryHtml(project)}</div>` : ""}
             ${renderRepo(project)}
             <div class="content">${project.content}</div>
           </article>
@@ -272,10 +283,14 @@ export function startPage() {
     let tocLinks = [];
 
     function openDrawer() {
+      tocFab.setAttribute("aria-expanded", "true");
       tocPanel.classList.add("open");
+      tocPanel.querySelector(".toc-close")?.focus({ preventScroll: true });
       tocBackdrop.classList.add("open");
     }
     function closeDrawer() {
+      tocFab.setAttribute("aria-expanded", "false");
+      if (tocPanel.contains(document.activeElement)) tocFab.focus({ preventScroll: true });
       tocPanel.classList.remove("open");
       tocBackdrop.classList.remove("open");
     }
@@ -316,7 +331,7 @@ export function startPage() {
     window.addEventListener("resize", onScroll);
 
     function buildToc() {
-      const content = document.querySelector(".content");
+      const content = document.querySelector("#project-root .content");
       if (!content) return;
       headings = Array.from(content.querySelectorAll("h1, h2, h3")).filter((h) => !h.closest("nav.toc"));
       if (headings.length < 2) {
@@ -332,7 +347,7 @@ export function startPage() {
         headings
           .map(
             (heading) =>
-              `<a class="toc-link${heading.tagName === "H3" ? " lvl-3" : ""}" href="#${heading.id}" data-target="${heading.id}">${escapeHtml(heading.textContent || "")}</a>`
+              `<a class="toc-link${heading.tagName === "H3" ? " lvl-3" : ""}" href="#${escapeHtml(heading.id)}" data-target="${escapeHtml(heading.id)}">${escapeHtml(heading.textContent || "")}</a>`
           )
           .join("");
       tocLinks = Array.from(tocPanel.querySelectorAll(".toc-link"));

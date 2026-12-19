@@ -71,18 +71,6 @@ const RULES = {
   },
 };
 
-function tidyX2(project) {
-  if (project.id !== "zhiyuan-x2-edu-humanoid") return project;
-  const summary = normSpace(project.summary)
-    .replace(/，SoC1 仓库仍为空；/g, "。")
-    .replace(/。{2,}/g, "。");
-  const content = String(project.content || "").replace(
-    "语音代码已经在仓库里，SoC1 的智能体仓库仍然是空的，这两件事要分开看。",
-    "语音代码已经在仓库里。"
-  );
-  return { ...project, summary, content };
-}
-
 export function presentProject(project) {
   if (!project || typeof project !== "object") return project;
   const next = { ...project, summary: normSpace(project.summary) };
@@ -99,7 +87,7 @@ export function presentProject(project) {
       next.content = rule.content;
     }
   }
-  return tidyX2(next);
+  return next;
 }
 
 export function summaryHtml(text) {
@@ -111,14 +99,14 @@ export function summaryHtml(text) {
 }
 
 export function usesX2Diagram(project) {
-  return project.id === "zhiyuan-x2-edu-humanoid" || /(?:^|\/)x2-cover\.svg(?:$|\?)/.test(project.coverImage || "");
+  const cover = project.coverImage || "";
+  return (!cover && project.id === "zhiyuan-x2-edu-humanoid") ||
+    /(?:^|\/)x2-(?:cover|card)\.svg(?:$|[?#])/.test(cover);
 }
 
-// Only shorten the original seed copy. Keep author edits and the detail page intact.
-export function cardSummaryHtml(project) {
-  if (project.id === "zhiyuan-x2-edu-humanoid" &&
-      project.summary === "教育场景下的人形机器人：网页控制台通过 HTTP 连接 SoC0 运动、SoC1 智能体与 SoC2 语音。运动和语音已有代码。动作在人监督下进行并保留急停，不做无人值守自主导航。") {
-    return '<span class="phrase">通过网页调试动作和语音。</span><span class="phrase">演示需专人看护，</span><span class="phrase">可随时急停。</span><span class="phrase">不支持无人值守导航。</span>';
-  }
-  return summaryHtml(project.summary);
+export function projectSummaryHtml(project) {
+  const html = summaryHtml(project.summary);
+  if (project.id !== "zhiyuan-x2-edu-humanoid") return html;
+  return html.replace(/SoC1 已有智能体与交互数据。|课堂演示需专人看护，|可随时急停。/g,
+    phrase => `<span class="phrase">${phrase}</span>`);
 }
