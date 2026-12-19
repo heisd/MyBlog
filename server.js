@@ -1,3 +1,4 @@
+const { followList } = require("./lib/follow-list");
 const express = require("express");
 const { likedContent } = require("./lib/liked-content");
 const { createProjectLikes } = require("./lib/project-likes");
@@ -3340,6 +3341,7 @@ app.get("/api/forum/mine/:id", requireVisitor, async (req, res) => {
 
 // 用户公开主页：头像 + 自我介绍 + TA 已发布的文章（需登录查看）。
 app.get("/api/users/:username", requireVisitor, async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
   const username = String(req.params.username || "").trim();
   if (!username) return res.status(404).json({ message: "用户不存在。" });
   try {
@@ -3460,6 +3462,28 @@ app.get("/api/users/:username", requireVisitor, async (req, res) => {
   }
 });
 
+// Only the account holder can read the people behind the public counts.
+app.get("/api/me/follows", requireVisitor, async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  if (!req.visitor) return res.status(403).json({ message: "请使用个人账号查看关注列表。" });
+  const { type = "summary" } = req.query;
+  const page = Number(req.query.page ?? 1);
+  if (!["summary", "followers", "following"].includes(type) || !Number.isSafeInteger(page) || page < 1 || page > 1000000) {
+    return res.status(400).json({ message: "关注列表参数无效。" });
+  }
+  try {
+    const result = await followList(supabase, req.visitor.email, type, page);
+    if (!result) return res.status(401).json({ message: "请重新登录。" });
+    return res.json(result);
+  } catch (error) {
+    if (["42P01", "PGRST205"].includes(error.code)) {
+      return res.status(409).json({ code: "MIGRATION_REQUIRED", message: "关注功能尚未初始化，请联系站长。" });
+    }
+    console.error("Follow list failed:", error.code);
+    return res.status(503).json({ message: "暂时无法加载关注列表，请稍后重试。" });
+  }
+});
+
 // 关注 / 取消关注（切换）。仅登录访客可操作，不能关注自己。
 app.post("/api/users/:username/follow", requireVisitor, async (req, res) => {
   if (!req.visitor) return res.status(403).json({ message: "请用账号登录后再关注。" });
@@ -3486,17 +3510,16 @@ app.post("/api/users/:username/follow", requireVisitor, async (req, res) => {
       throw eErr;
     }
 
-    let following;
-    if (existing) {
+    // Older clients toggle. Explicit states make retries safe.
+    const following = typeof req.body?.following === "boolean" ? req.body.following : !existing;
+    if (existing && !following) {
       const { error } = await supabase.from("forum_follows").delete()
         .eq("follower_email", req.visitor.email).eq("following_username", target.username);
       if (error) throw error;
-      following = false;
-    } else {
+    } else if (!existing && following) {
       const { error } = await supabase.from("forum_follows")
         .insert({ follower_email: req.visitor.email, following_username: target.username });
       if (error && error.code !== "23505") throw error;
-      following = true;
     }
     const { count } = await supabase.from("forum_follows")
       .select("*", { count: "exact", head: true }).eq("following_username", target.username);
@@ -3509,6 +3532,7 @@ app.post("/api/users/:username/follow", requireVisitor, async (req, res) => {
 
 // 关注动态：我关注的人最新发布的文章。
 app.get("/api/feed", requireVisitor, async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
   if (!req.visitor) return res.json({ posts: [], authors: {} }); // 管理员无关注流
   try {
     const { data: follows, error: fErr } = await supabase

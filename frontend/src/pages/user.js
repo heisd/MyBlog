@@ -87,11 +87,11 @@ export function startPage() {
               <span class="stat"><b>${u.postCount || 0}</b><span>文章</span></span>
               <span class="stat"><b id="total-likes">${u.totalLikes || 0}</b><span>获赞</span></span>
               <span class="stat"><b>${u.totalReplies || 0}</b><span>讨论</span></span>
-              <span class="stat"><b id="followers-n">${u.followers || 0}</b><span>粉丝</span></span>
-              <span class="stat"><b>${u.following || 0}</b><span>关注</span></span>
+              ${u.isSelf ? '<a class="stat" href="/space?follows=followers">' : '<span class="stat">'}<b id="followers-n">${u.followers || 0}</b><span>粉丝</span>${u.isSelf ? "</a>" : "</span>"}
+              ${u.isSelf ? '<a class="stat" href="/space?follows=following">' : '<span class="stat">'}<b>${u.following || 0}</b><span>关注</span>${u.isSelf ? "</a>" : "</span>"}
             </div>
             ${u.canFollow ? `<div style="margin-top:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-              <button type="button" class="button ${u.isFollowing ? "button-secondary" : "button-primary"}" id="follow-btn">${u.isFollowing ? "已关注 ✓" : "+ 关注"}</button>
+              <button type="button" class="button ${u.isFollowing ? "button-secondary" : "button-primary"}" id="follow-btn">${u.isFollowing ? "取消关注" : u.followsYou ? "回关" : "+ 关注"}</button>
               ${u.canMessage
                 ? `<a class="button button-secondary" href="/messages?to=${encodeURIComponent(u.username)}">✉ 私信</a>`
                 : `<span class="msg" style="min-height:auto;">互相关注后可私信</span>`}
@@ -142,15 +142,21 @@ export function startPage() {
       if (!btn || !currentUser) return;
       btn.disabled = true;
       try {
-        const r = await api("/api/users/" + encodeURIComponent(currentUser.username) + "/follow", { method: "POST", headers: accessHeaders() });
+        const r = await api("/api/users/" + encodeURIComponent(currentUser.username) + "/follow", {
+          method: "POST", headers: accessHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ following: !currentUser.isFollowing }),
+        }, { retries: 0 });
         if (r.status === 401) { window.location.href = "/welcome"; return; }
         if (!r.ok) { const m = document.getElementById("follow-msg"); if (m) { m.textContent = (r.data && r.data.message) || "操作失败。"; m.className = "msg error"; } btn.disabled = false; return; }
         currentUser.isFollowing = r.data.following;
-        const fn = document.getElementById("followers-n"); if (fn) fn.textContent = r.data.followers;
-        btn.textContent = r.data.following ? "已关注 ✓" : "+ 关注";
-        btn.className = "button " + (r.data.following ? "button-secondary" : "button-primary");
+        currentUser.followers = r.data.followers;
+        currentUser.canMessage = currentUser.isMutual = currentUser.isFollowing && currentUser.followsYou;
+        document.getElementById("profile-hero-panel").innerHTML = heroHtml(currentUser);
+        document.getElementById("follow-msg").textContent = currentUser.isMutual ? "已互相关注" : currentUser.isFollowing ? "已关注" : "已取消关注";
+      } catch {
         btn.disabled = false;
-      } catch { btn.disabled = false; }
+        document.getElementById("follow-msg").textContent = "网络异常，请刷新确认关注状态。";
+      }
     }
 
     bindLikes(document.getElementById("posts"), API_BASE, accessHeaders, "post", (id, data, previous) => {

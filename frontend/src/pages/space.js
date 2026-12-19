@@ -1,5 +1,5 @@
 import { likeButton, bindLikes, updateLikeButtons } from "../lib/like-button.js";
-export function startPage() {
+export function startPage(onVisitor) {
   const stops = [];
   const docAdd = Document.prototype.addEventListener;
   const docRemove = Document.prototype.removeEventListener;
@@ -193,6 +193,7 @@ export function startPage() {
         if (!r.ok) { setMsg(msg, (r.data && r.data.message) || "保存失败。", "error"); btn.disabled = false; return; }
         me.username = r.data.username; localStorage.setItem("cachedUsername", r.data.username);
         setMsg(msg, "已保存 ✓", "success"); renderProfile(); showUsernameGate(false);
+        onVisitor?.(followRequest, loadFeed);
       } catch { setMsg(msg, "网络异常，请稍后再试。", "error"); btn.disabled = false; }
     }
 
@@ -352,11 +353,14 @@ export function startPage() {
           <p class="post-excerpt">${escapeHtml(p.excerpt || "")}</p>
         </article>`;
     }
+    let feedVersion = 0;
     async function loadFeed() {
+      const version = ++feedVersion;
       const wrap = document.getElementById("feed");
       wrap.innerHTML = `<div class="loading">正在加载关注动态…</div>`;
       try {
         const r = await api("/api/feed", { headers: accessHeaders() });
+        if (version !== feedVersion) return;
         if (r.status === 401) { window.location.href = "/welcome"; return; }
         if (!r.ok) throw new Error((r.data && r.data.message) || "加载失败。");
         if (r.data && r.data.needsMigration) { wrap.innerHTML = `<div class="empty">关注功能尚未初始化。</div>`; return; }
@@ -476,6 +480,16 @@ export function startPage() {
       if (card) window.location.href = "/forum?post=" + encodeURIComponent(card.dataset.id);
     });
 
+    async function followRequest(path, body) {
+      const options = body ? {
+        method: "POST", headers: accessHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(body),
+      } : { headers: accessHeaders() };
+      const r = await api(path, options, { retries: 0 }).catch(() => null);
+      if (r?.status === 401) window.location.href = "/welcome";
+      if (!r?.ok) throw new Error(r?.data?.message || "暂时无法更新关注列表，请稍后重试。");
+      return r.data;
+    }
+
     (async function init() {
       const ok = await loadSession();
       document.getElementById("checking").hidden = true;
@@ -487,6 +501,7 @@ export function startPage() {
       document.getElementById("space-main").hidden = false;
       renderProfile();
       showUsernameGate(!me.username);
+      if (!me.isAdmin) onVisitor?.(followRequest, loadFeed);
       await Promise.all([loadProjectsLiked(), loadProfile(), loadMine(), loadFeed()]);
     })();
   } finally {

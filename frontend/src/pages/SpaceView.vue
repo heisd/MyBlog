@@ -1,12 +1,15 @@
 <script setup>
-import { onBeforeUnmount, onMounted } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import { startPage } from "./space.js";
 import SiteHeader from "../components/SiteHeader.vue";
 import SiteFooter from "../components/SiteFooter.vue";
 
+import FollowPanel from "../components/FollowPanel.vue";
+
+const follows = ref(null);
 let stop = () => {};
 onMounted(() => {
-  stop = startPage() || (() => {});
+  stop = startPage((request, refresh) => follows.value?.init(request, refresh)) || (() => {});
 });
 onBeforeUnmount(() => stop());
 </script>
@@ -67,6 +70,7 @@ onBeforeUnmount(() => stop());
         <button type="button" class="button button-secondary" id="edit-profile-btn">编辑资料</button>
       </div>
 
+      <FollowPanel ref="follows" />
       <div class="profile-edit" id="profile-edit" hidden>
         <div class="avatar-row">
           <span id="avatar-preview"></span>
@@ -211,7 +215,7 @@ onBeforeUnmount(() => stop());
     .space-intro p { margin: 0; line-height: 1.75; font-size: .94rem; color: var(--muted); }
     .space-page #profile-panel {
       background:
-        repeating-radial-gradient(ellipse 180px 130px at 88% 160%, transparent 0 14px, color-mix(in srgb, var(--accent) 12%, transparent) 15px 16px, transparent 17px 23px) right bottom / 44% 100% no-repeat,
+        repeating-radial-gradient(ellipse 180px 130px at 88% 160%, transparent 0 14px, color-mix(in srgb, var(--accent) 12%, transparent) 15px 16px, transparent 17px 23px) right top / 44% 108px no-repeat,
         linear-gradient(110deg, var(--card) 38%, color-mix(in srgb, var(--accent) 12%, var(--card)));
       border-color: var(--line);
       padding: 28px;
@@ -244,7 +248,9 @@ onBeforeUnmount(() => stop());
       .wrap.space-page { padding: 24px 16px 60px; }
       .space-columns { grid-template-columns: minmax(0,1fr); }
       .space-page #profile-panel { padding: 20px; }
-      .space-page .profile-head .pinfo { flex: 1 1 120px; }
+      .space-page .profile-head { gap: 12px; }
+      .space-page .profile-head .pinfo { flex: 1 1 100px; }
+      .space-page .profile-head .avatar { width: 48px; height: 48px; }
       .space-page #edit-profile-btn { padding: 9px 14px; }
       .space-columns .empty { min-height: 178px; }
     }

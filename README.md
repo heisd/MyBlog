@@ -269,6 +269,7 @@ MyBlog/
 - **写作即选择发布去向**：`保存到我的空间（草稿）` 仅自己可见；`发布到论坛` 则公开在 `/forum`。
 - 「我的文章」列表可**编辑、删除、在草稿 ↔ 已发布之间一键切换**。
 - **个人资料**：可设置**头像**（浏览器内压缩为 96px 方图存储）与**自我介绍**；头像 / 简介会显示在论坛的帖子与回复处。接口：`GET/POST /api/access/profile`。
+- 个人空间的「我关注的」和「关注我的」仅本人可见，支持回关、取消关注和互关私信。访问 `GET /api/me/follows` 获取人数，传入 `type=following` 或 `type=followers` 和从 1 开始的 `page` 分页查看名单，每页 12 人。
 - **公开主页 + 关注**：论坛里点作者名片进入 `/u/:username`（头像 / 简介 / 文章 / 获赞 / 讨论 / 粉丝 / 关注），可**关注 / 取消关注**；个人空间「关注动态」展示所关注作者的最新文章。接口：`GET /api/users/:username`、`POST /api/users/:username/follow`、`GET /api/feed`。关注关系表见 [`data/migration-add-follows.sql`](data/migration-add-follows.sql)。
 - **电子宠物（`/pets`）**：登录后可领养宠物，共 **6 个系列**（ST / ESP / Linux / Arm / 传感器 / 机械臂），每个系列有**各自的形状**（原创几何造型）。
   - **按稀有度随机分配**：普通（ST/ESP/传感器）> 稀有（Linux/Arm）> 史诗（机械臂），权重不同，史诗最难抽到；领养结果会标出稀有度。

@@ -75,6 +75,9 @@ onBeforeUnmount(() => stop());
     .stat-row { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); max-width: 510px; gap: 6px; margin: 12px 0 0; }
     .stat { display: inline-flex; flex-direction: column; align-items: center; min-width: 0; padding: 12px 2px; overflow-wrap: anywhere;
       background: color-mix(in srgb, var(--accent) 8%, transparent); border: 1px solid var(--line); border-radius: 12px; }
+    a.stat { text-decoration: none; }
+    a.stat:hover { border-color: var(--accent); }
+    a.stat span::after { content: " ↗"; }
     .stat b { font-size: 1.25rem; color: var(--accent-dark); line-height: 1; }
     .stat span { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
 
