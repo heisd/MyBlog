@@ -1,4 +1,5 @@
 <script setup>
+import ThemeSelect from "./ThemeSelect.vue";
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { bindHeaderOffset } from "../lib/header-offset.js";
@@ -109,6 +110,7 @@ watch(() => route.fullPath, () => {
                 :aria-current="route.path === item.href ? 'page' : undefined"
               >{{ item.label }}</a>
               <span data-nav-extra></span>
+              <ThemeSelect />
             </div>
           </div>
         </nav>
@@ -141,6 +143,7 @@ watch(() => route.fullPath, () => {
         :aria-current="route.path === item.href ? 'page' : undefined"
       >{{ item.label }}</a>
       <span data-nav-extra></span>
+      <ThemeSelect />
     </nav>
   </header>
 </template>
@@ -152,8 +155,8 @@ watch(() => route.fullPath, () => {
   z-index: 30;
   flex: none;
   width: 100%;
-  background: #f7f3ec;
-  border-bottom: 1px solid rgba(229, 219, 207, 0.95);
+  background: var(--header-bg, #f7f3ec);
+  border-bottom: 1px solid var(--line, #e5dbcf);
   color: var(--ink, #1f1f1f);
   font-family: Georgia, "Times New Roman", serif;
 }
@@ -227,7 +230,7 @@ watch(() => route.fullPath, () => {
   z-index: 5;
   min-width: 168px;
   padding: 8px;
-  background: #fffdf8;
+  background: var(--card, #fffdf8);
   border: 1px solid var(--line, #e5dbcf);
   border-radius: 14px;
   box-shadow: 0 18px 40px rgba(68, 48, 30, 0.12);
@@ -286,7 +289,7 @@ watch(() => route.fullPath, () => {
   height: 42px;
   border: 1px solid var(--line, #e5dbcf);
   border-radius: 12px;
-  background: #fffdf8;
+  background: var(--card, #fffdf8);
   cursor: pointer;
 }
 .site-burger,
@@ -325,8 +328,8 @@ watch(() => route.fullPath, () => {
   top: 100%;
   z-index: 4;
   padding: 8px 16px 14px;
-  background: #f7f3ec;
-  border-bottom: 1px solid rgba(229, 219, 207, 0.95);
+  background: var(--header-bg, #f7f3ec);
+  border-bottom: 1px solid var(--line, #e5dbcf);
   box-shadow: 0 18px 36px rgba(68, 48, 30, 0.08);
 }
 .site-menu[hidden],
