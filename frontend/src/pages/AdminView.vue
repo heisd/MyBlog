@@ -1,351 +1,197 @@
 <script setup>
-import { onBeforeUnmount, onMounted } from "vue";
-import { startPage } from "./admin.js";
+import { computed, onMounted, reactive, ref } from "vue";
+import { adminApi, verifyAdmin, signOut } from "../lib/admin-api.js";
+import ThemeSelect from "../components/ThemeSelect.vue";
+import "../styles/admin.css";
 
-let stop = () => {};
-onMounted(() => {
-  stop = startPage() || (() => {});
+const session = ref(null);
+const sessionError = ref("");
+const tab = ref("projects");
+const lists = reactive({ projects: null, visitors: null });
+const errors = reactive({ projects: "", visitors: "" });
+const pending = ref(false);
+const notice = ref("");
+const failed = ref(false);
+const search = reactive({ projects: "", visitors: "" });
+const filter = reactive({ projects: "", visitors: "" });
+const tag = ref("");
+const email = ref("");
+const months = ref(1);
+const projects = computed(() => tab.value === "projects");
+const tags = computed(() => [...new Set((lists.projects || []).flatMap(p => p.tags || []))].sort());
+const choices = computed(() => projects.value
+  ? { published: "已发布", draft: "草稿", pinned: "已置顶" }
+  : { member: "会员", ordinary: "普通用户", pending: "待认领" });
+const rows = computed(() => {
+  const q = search[tab.value].trim().toLowerCase();
+  const status = filter[tab.value];
+  return (lists[tab.value] || []).filter(row => {
+    if (projects.value) {
+      if (status === "pinned" ? !row.pinned : status && (row.status || "published") !== status) return false;
+      if (tag.value && !row.tags?.includes(tag.value)) return false;
+      return [row.title, row.summary, ...(row.tags || [])].some(text => (text || "").toLowerCase().includes(q));
+    }
+    const kind = row.pending ? "pending" : row.member ? "member" : "ordinary";
+    return (!status || kind === status) && row.email.toLowerCase().includes(q);
+  });
 });
-onBeforeUnmount(() => stop());
+
+async function init() {
+  sessionError.value = "";
+  try {
+    session.value = await verifyAdmin();
+    load("projects");
+    load("visitors");
+  } catch (e) { sessionError.value = e.message; }
+}
+onMounted(init);
+
+async function load(kind) {
+  errors[kind] = "";
+  try {
+    const data = await adminApi("/api/admin/" + kind);
+    if (!Array.isArray(data)) throw new Error("列表暂时不可用。");
+    lists[kind] = data;
+    if (kind === "projects" && !tags.value.includes(tag.value)) tag.value = "";
+  } catch (e) { errors[kind] = e.message; }
+}
+
+function select(kind) {
+  tab.value = kind;
+  notice.value = "";
+}
+
+async function update(kind, id, body, success) {
+  if (pending.value) return;
+  pending.value = true;
+  failed.value = false;
+  notice.value = "正在保存…";
+  try {
+    const path = kind === "projects" ? "/api/projects/" : "/api/admin/visitors/";
+    await adminApi(path + encodeURIComponent(id), body ? "PATCH" : "DELETE", body);
+    notice.value = success;
+    await load(kind);
+    return true;
+  } catch (e) {
+    failed.value = true;
+    notice.value = e.message;
+  } finally { pending.value = false; }
+}
+
+function remove(row) {
+  const label = projects.value ? "项目「" + row.title + "」" : "账号「" + row.email + "」及其会员资格";
+  if (confirm("确定永久删除" + label + "吗？此操作无法撤销。")) {
+    update(tab.value, projects.value ? row.id : row.email, null, "已删除" + label + "。");
+  }
+}
+
+async function grant() {
+  const target = email.value.trim().toLowerCase();
+  if (await update("visitors", target, { extendMonths: months.value }, "已为 " + target + " 开通或续费 " + months.value + " 个月会员。")) email.value = "";
+}
+
+function revoke(row) {
+  if (confirm("取消 " + row.email + " 的会员资格？账号将保留。")) {
+    update("visitors", row.email, { revoke: true }, "已取消会员资格。");
+  }
+}
+
+function date(value) {
+  return value ? new Date(value).toLocaleDateString("zh-CN") : "—";
+}
+
+function logout() {
+  adminApi("/api/auth/logout", "POST").catch(() => {});
+  signOut();
+}
 </script>
 
 <template>
-  <main class="wrap">
-    <div class="topbar">
-      <div>
-        <h1>项目后台管理</h1>
-        <p class="message" id="message">已进入后台，可以开始管理项目。</p>
-      </div>
-      <div class="topbar-actions">
-        <a href="/projects">查看前台项目</a>
-        <button class="secondary" type="button" id="logout-button">退出登录</button>
-      </div>
+  <main class="admin-shell">
+    <header class="admin-bar">
+      <a href="/" class="admin-brand">HEISD.STARK</a>
+      <ThemeSelect />
+      <a href="/projects">前台项目 ↗</a>
+      <button v-if="session" id="logout-button" @click="logout">退出后台</button>
+    </header>
+    <div v-if="!session" class="admin-surface admin-state" role="status">
+      {{ sessionError || "正在验证管理员身份…" }}
+      <template v-if="sessionError"><button @click="init">重试</button> <a href="/admin-login">管理员登录</a></template>
     </div>
-
-    <section class="panel new-article">
-      <div class="na-text">
-        <h2>写文章</h2>
-        <p>点击进入全屏编辑器：左侧写正文、右侧实时预览，其余设置在右侧侧边栏。</p>
+    <template v-else>
+      <div class="admin-title">
+        <div><span class="admin-caption">管理后台 · {{ session.username }}</span>
+          <h1>{{ projects ? "项目管理" : "会员管理" }}</h1></div>
+        <a v-if="projects" class="primary" href="/editor">＋ 新建项目</a>
       </div>
-      <a class="btn-link primary" href="/editor">＋ 新建文章</a>
-    </section>
-
-    <section class="panel">
-      <div class="panel-head">
-        <h2>现有项目</h2>
-      </div>
-      <div class="admin-filters" id="admin-filters" style="display:none;">
-        <div class="afilter" id="status-filter"><span class="label">状态</span></div>
-        <div class="afilter" id="tag-filter"><span class="label">标签</span></div>
-      </div>
-      <div id="project-list" class="project-list">
-        <div class="project-card"><p>正在加载项目...</p></div>
-      </div>
-    </section>
-
-    <section class="panel">
-      <h2>会员管理</h2>
-      <p class="hint">用户通过邮箱验证码自行注册。可为已注册用户开通、续费或取消会员，取消会员会保留账号。</p>
-      <div class="visitor-add">
-        <input type="email" id="visitor-add-email" placeholder="输入已注册邮箱" autocomplete="off" />
-        <select id="visitor-add-months" aria-label="会员月数">
-          <option value="1">1 个月</option>
-          <option value="3">3 个月</option>
-          <option value="6">6 个月</option>
-          <option value="12">12 个月</option>
+      <nav class="admin-tabs" aria-label="管理内容">
+        <button v-for="(label, kind) in { projects: '项目', visitors: '用户与会员' }" :key="kind"
+          :aria-pressed="tab === kind" :disabled="pending" @click="select(kind)">
+          {{ label }} <b>{{ lists[kind]?.length ?? "—" }}</b>
+        </button>
+      </nav>
+      <form v-if="!projects" class="admin-surface admin-grant" @submit.prevent="grant">
+        <strong>开通或续费会员</strong>
+        <input v-model="email" id="visitor-add-email" aria-label="已注册邮箱" type="email" placeholder="输入已注册邮箱" required :disabled="pending">
+        <select v-model="months" aria-label="会员期限" :disabled="pending">
+          <option v-for="n in [1,3,6,12]" :key="n" :value="n">{{ n }} 个月</option>
         </select>
-        <button type="button" class="primary" id="visitor-add-btn">添加为会员</button>
+        <button class="primary" :disabled="pending">确认开通</button>
+      </form>
+      <div class="admin-tools">
+        <input v-model="search[tab]" type="search" :placeholder="projects ? '搜索标题、摘要或标签' : '搜索用户邮箱'" :aria-label="projects ? '搜索项目' : '搜索用户'">
+        <select v-model="filter[tab]" aria-label="状态筛选">
+          <option value="">全部状态</option>
+          <option v-for="(label, value) in choices" :key="value" :value="value">{{ label }}</option>
+        </select>
+        <select v-if="projects && tags.length" v-model="tag" aria-label="标签筛选">
+          <option value="">全部标签</option>
+          <option v-for="value in tags" :key="value">{{ value }}</option>
+        </select>
       </div>
-      <div id="visitor-list" class="project-list">
-        <div class="project-card"><p>正在加载…</p></div>
-      </div>
-    </section>
+      <p v-if="notice" id="message" :role="failed ? 'alert' : 'status'" class="admin-notice">{{ notice }}</p>
+      <section class="admin-surface" :id="projects ? 'project-list' : 'visitor-list'">
+        <div v-if="errors[tab]" class="admin-state" role="alert">{{ errors[tab] }} <button @click="load(tab)">重新加载</button></div>
+        <div v-else-if="!lists[tab]" class="admin-state" role="status">正在加载…</div>
+        <div v-else-if="!rows.length" class="admin-state">{{ lists[tab].length ? "没有匹配的结果，请调整搜索或筛选条件。" : projects ? "还没有项目。" : "还没有注册用户。" }}</div>
+        <article v-for="row in errors[tab] ? [] : rows" :key="row.id || row.email" class="admin-row">
+          <template v-if="projects">
+            <div class="admin-info">
+              <div class="admin-meta">
+                <span class="admin-badge" :class="{ muted: row.status === 'draft' }">{{ row.status === "draft" ? "草稿" : "已发布" }}</span>
+                <strong v-if="row.pinned">置顶</strong>
+                <time>{{ row.date }}</time><span v-if="row.videoUrl">含视频</span>
+              </div>
+              <h2><a :href="'/project/' + encodeURIComponent(row.id)">{{ row.title }}</a></h2>
+              <p v-if="row.summary">{{ row.summary }}</p>
+              <div v-if="row.tags?.length" class="admin-tags">
+                <button v-for="t in row.tags" :key="t" @click="tag = tag === t ? '' : t"># {{ t }}</button>
+              </div>
+            </div>
+            <div class="admin-actions">
+              <a :href="'/editor?id=' + encodeURIComponent(row.id)">编辑</a>
+              <button :disabled="pending" @click="update(tab, row.id, { pinned: !row.pinned }, row.pinned ? '已取消置顶。' : '已置顶。')">{{ row.pinned ? "取消置顶" : "置顶" }}</button>
+              <button :disabled="pending" @click="update(tab, row.id, { status: row.status === 'draft' ? 'published' : 'draft' }, row.status === 'draft' ? '已发布。' : '已转为草稿。')">{{ row.status === "draft" ? "发布" : "转草稿" }}</button>
+              <button class="danger" :disabled="pending" @click="remove(row)">删除</button>
+            </div>
+          </template>
+          <template v-else>
+            <div class="admin-info">
+              <div class="admin-meta">
+                <span class="admin-badge" :class="{ muted: !row.member }">{{ row.pending ? "待认领" : row.member ? "会员" : "普通用户" }}</span>
+                <span v-if="row.memberUntil">会员到期 {{ date(row.memberUntil) }}</span>
+              </div>
+              <h2>{{ row.email }}</h2>
+              <p>{{ row.pending ? "尚未完成邮箱注册" : "注册于 " + date(row.createdAt) }}</p>
+            </div>
+            <div class="admin-actions">
+              <button v-if="!row.pending" :disabled="pending" @click="update(tab, row.email, { extendMonths: 1 }, '会员期限已增加 1 个月。')">＋1 个月</button>
+              <button v-if="row.member" :disabled="pending" @click="revoke(row)">取消会员</button>
+              <button class="danger" :disabled="pending" @click="remove(row)">删除账号</button>
+            </div>
+          </template>
+        </article>
+      </section>
+    </template>
   </main>
 </template>
-
-<style>
-:root {
-      --bg: #eef2f7;
-      --card: #ffffff;
-      --ink: #18212f;
-      --muted: #64748b;
-      --line: #dbe3ef;
-      --accent: #166534;
-      --danger: #b91c1c;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: "Segoe UI", Arial, sans-serif;
-      background: linear-gradient(180deg, #f8fafc 0%, var(--bg) 100%);
-      color: var(--ink);
-    }
-    .wrap {
-      max-width: 1180px;
-      margin: 0 auto;
-      padding: 28px 24px 60px;
-    }
-    .topbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 16px;
-      margin-bottom: 24px;
-      flex-wrap: wrap;
-    }
-    .topbar-actions {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .topbar a {
-      color: var(--muted);
-      text-decoration: none;
-      font-weight: 700;
-    }
-    .panel {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 22px;
-      padding: 24px;
-      box-shadow: 0 18px 36px rgba(15, 23, 42, 0.05);
-    }
-    .panel + .panel { margin-top: 22px; }
-    h1, h2 { margin-top: 0; }
-    .panel-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-      margin-bottom: 14px;
-    }
-    .panel-head h2 { margin: 0; }
-    button {
-      position: relative;
-      overflow: hidden;
-      border: none;
-      border-radius: 999px;
-      padding: 12px 18px;
-      font: inherit;
-      font-weight: 700;
-      cursor: pointer;
-      transition: transform 150ms ease, box-shadow 150ms ease, filter 150ms ease, background-color 150ms ease;
-      will-change: transform;
-    }
-    button:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 8px 18px rgba(15, 23, 42, 0.14);
-      filter: brightness(1.05);
-    }
-    button:active {
-      transform: translateY(0) scale(0.96);
-      box-shadow: none;
-      filter: brightness(0.97);
-    }
-    button:focus-visible {
-      outline: 3px solid rgba(22, 101, 52, 0.4);
-      outline-offset: 2px;
-    }
-    .btn-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      text-decoration: none;
-      border-radius: 999px;
-      padding: 12px 20px;
-      font-weight: 700;
-      transition: transform 150ms ease, box-shadow 150ms ease, filter 150ms ease;
-    }
-    .btn-link:hover { transform: translateY(-1px); box-shadow: 0 10px 24px rgba(22, 101, 52, 0.4); }
-    .btn-link:active { transform: translateY(0) scale(0.97); }
-    @media (prefers-reduced-motion: reduce) {
-      button { transition: background-color 150ms ease; }
-      button:hover, button:active { transform: none; }
-      .primary { animation: none; }
-      .ripple { display: none; }
-    }
-    .primary {
-      background: linear-gradient(120deg, #166534, #1f8a4c, #0f4429, #166534);
-      background-size: 300% 100%;
-      color: white;
-      animation: btn-flow 6s ease infinite;
-    }
-    .primary:hover {
-      box-shadow: 0 10px 24px rgba(22, 101, 52, 0.4);
-      animation-duration: 2.2s;
-    }
-    .secondary {
-      background: #e2e8f0;
-      color: var(--ink);
-    }
-    .danger {
-      background: var(--danger);
-      color: white;
-    }
-    @keyframes btn-flow {
-      0% { background-position: 0% 50%; }
-      50% { background-position: 100% 50%; }
-      100% { background-position: 0% 50%; }
-    }
-    .ripple {
-      position: absolute;
-      border-radius: 50%;
-      transform: scale(0);
-      background: rgba(255, 255, 255, 0.5);
-      animation: ripple-anim 600ms linear;
-      pointer-events: none;
-    }
-    .secondary .ripple { background: rgba(15, 23, 42, 0.14); }
-    @keyframes ripple-anim { to { transform: scale(4); opacity: 0; } }
-    .message {
-      min-height: 24px;
-      color: var(--muted);
-    }
-    .hint {
-      margin: -4px 0 0;
-      color: var(--muted);
-      font-size: 0.92rem;
-      line-height: 1.6;
-    }
-    .new-article {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
-    }
-    .new-article .na-text h2 { margin: 0 0 4px; }
-    .new-article .na-text p { margin: 0; color: var(--muted); line-height: 1.6; }
-    .project-list {
-      display: grid;
-      gap: 14px;
-    }
-    .project-card {
-      border: 1px solid var(--line);
-      border-radius: 18px;
-      padding: 18px;
-      display: grid;
-      gap: 10px;
-      animation: pcard-in 360ms ease backwards;
-      transition: box-shadow 180ms ease, border-color 180ms ease;
-    }
-    .project-card h3 { margin: 0; }
-    .project-card p { margin: 0; color: var(--muted); line-height: 1.7; }
-    .meta-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      color: var(--muted);
-      font-size: 0.92rem;
-    }
-    .meta-pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: #eff6ff;
-      color: #1d4ed8;
-      font-weight: 700;
-    }
-    .project-card .card-actions {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .project-card .card-actions button,
-    .project-card .card-actions a {
-      padding: 10px 14px;
-      border-radius: 10px;
-      font-weight: 700;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-    }
-    @keyframes pcard-in {
-      from { opacity: 0; transform: translateY(8px); }
-      to { opacity: 1; transform: none; }
-    }
-    .project-card.pinned {
-      border-color: rgba(22, 101, 52, 0.5);
-      box-shadow: inset 4px 0 0 var(--accent), 0 18px 36px rgba(15, 23, 42, 0.05);
-    }
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 800;
-      letter-spacing: 0.02em;
-    }
-    .badge-pin { background: #fde9d3; color: #b45309; }
-    .badge-draft { background: #e2e8f0; color: #475569; }
-    .badge-pub { background: #dcfce7; color: #166534; }
-    .card-tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .ctag {
-      display: inline-flex;
-      padding: 3px 10px;
-      border-radius: 999px;
-      background: #eef2f7;
-      color: var(--accent);
-      font-size: 0.78rem;
-      font-weight: 700;
-    }
-    .admin-filters {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-    .afilter {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
-    .afilter .label { color: var(--muted); font-size: 0.85rem; }
-    .afilter button {
-      border: 1px solid var(--line);
-      background: #fff;
-      color: var(--muted);
-      border-radius: 999px;
-      padding: 6px 14px;
-      font: inherit;
-      font-weight: 700;
-      font-size: 0.85rem;
-      cursor: pointer;
-      transition: transform 150ms ease, border-color 150ms ease, color 150ms ease, background-color 150ms ease;
-    }
-    .afilter button:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
-    .afilter button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
-    .visitor-add {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      align-items: center;
-      margin: 4px 0 2px;
-    }
-    .visitor-add input[type="email"] {
-      flex: 1 1 240px;
-      min-width: 0;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 12px 14px;
-      font: inherit;
-      background: #fbfdff;
-    }
-    .visitor-add select {
-      flex: 0 0 auto;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 12px 14px;
-      font: inherit;
-      background: #fbfdff;
-    }
-</style>

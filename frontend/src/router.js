@@ -59,11 +59,12 @@ router.beforeEach(async to => {
 
 // Drop restored content after a logout in another tab or a back/forward cache restore.
 window.addEventListener("storage", event => {
+  if (router.currentRoute.value.path === "/admin" && (!event.key || event.key === "adminToken")) location.reload();
   if (router.currentRoute.value.meta.requiresLogin &&
       (event.key === null || ["visitorAccessToken", "adminToken"].includes(event.key))) location.reload();
 });
 window.addEventListener("pageshow", event => {
-  if (event.persisted && router.currentRoute.value.meta.requiresLogin) location.reload();
+  if (event.persisted && (router.currentRoute.value.meta.requiresLogin || ["/admin", "/admin-login"].includes(router.currentRoute.value.path))) location.reload();
 });
 
 export default router;

@@ -106,6 +106,10 @@ onBeforeUnmount(() => stop());
 
       <p style="margin-top:14px;"><button type="button" id="logout-btn" class="button button-secondary">退出登录</button></p>
     </div>
+    <a class="admin-entry" href="/admin-login">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5Z"/><path d="m8.5 11.5 2.5 2.5 5-5"/></svg>
+      管理员登录 <span aria-hidden="true">→</span>
+    </a>
   </main>
   <SiteFooter />
 </template>
@@ -290,4 +294,6 @@ onBeforeUnmount(() => stop());
       .button-primary { animation: none; }
       .ripple { display: none; }
     }
+    .admin-entry { display: flex; width: fit-content; align-items: center; gap: 7px; margin: 14px auto 0; min-height: 44px; font-weight: 600; font-size: .94rem; color: var(--accent-dark); text-decoration: none; }
+    .admin-entry:hover { text-decoration: underline; }
 </style>

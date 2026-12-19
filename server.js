@@ -1478,6 +1478,7 @@ app.post("/api/auth/login", loginRateLimit, (req, res) => {
 });
 
 app.get("/api/auth/verify", (req, res) => {
+  res.set("Cache-Control", "private, no-store");
   const session = verifyAdminToken(readBearerToken(req));
   if (!session) {
     return res.status(401).json({ authenticated: false });
@@ -2121,6 +2122,7 @@ app.post("/api/admin/grant", async (req, res) => {
 
 // 后台：会员管理（列出访客、授予/续费/取消会员）
 app.get("/api/admin/visitors", requireAdmin, async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
   try {
     let { data, error } = await supabase
       .from("visitors")
@@ -2726,6 +2728,7 @@ app.get("/api/projects", requireProjectViewer, async (req, res) => {
 
 // 后台列表（需登录）：返回全部项目（含草稿），置顶优先，再按日期倒序。
 app.get("/api/admin/projects", requireAdmin, async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
   try {
     let { data, error } = await supabase
       .from("projects")
@@ -4550,6 +4553,7 @@ async function resolvePageSeo(req) {
   }
   if (pathName === "/admin") {
     return page({
+      robots: "noindex, noarchive",
       title: "项目后台管理",
       description: "Heisd.Stark 项目管理后台。",
       canonical: `${origin}/admin`,
@@ -4557,6 +4561,7 @@ async function resolvePageSeo(req) {
   }
   if (pathName === "/admin-login") {
     return page({
+      robots: "noindex, noarchive",
       title: "后台登录",
       description: "登录 Heisd.Stark 项目管理后台。",
       canonical: `${origin}/admin-login`,
@@ -4564,6 +4569,7 @@ async function resolvePageSeo(req) {
   }
   if (pathName === "/editor") {
     return page({
+      robots: "noindex, noarchive",
       title: "文章编辑器",
       description: "编辑 Heisd.Stark 的项目文章。",
       canonical: `${origin}/editor`,

@@ -1,0 +1,94 @@
+:root:not([data-theme]) {
+  --bg: #f4efe7;
+  --ink: #24211f;
+  --accent: #ba602a;
+  --muted: #70655b;
+  --line: #e4d7c8;
+  --card: #fffdf8;
+}
+body:has(.admin-shell) {
+  margin: 0;
+  color: var(--ink);
+  font: var(--body-weight) 1rem/1.6 var(--font-body);
+  letter-spacing: var(--body-spacing);
+  background: radial-gradient(ellipse at 15% 0%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 42%), linear-gradient(var(--card), var(--bg));
+  min-height: 100dvh;
+}
+.admin-shell, .admin-shell * { box-sizing: border-box; }
+.admin-shell { width: min(1090px, 100%); padding: 0 28px 64px; margin: auto; }
+.admin-shell a { color: var(--accent-dark); font-weight: 650; text-decoration: none; }
+.admin-shell a:hover { text-decoration: underline; }
+.admin-bar, .admin-title, .admin-actions, .admin-row, .admin-tabs, .admin-meta, .admin-tools, .admin-grant, .admin-tags {
+  display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+}
+.admin-bar { min-height: 78px; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: .92rem; gap: 20px; }
+.admin-brand { letter-spacing: .1em; margin-right: auto; }
+.admin-shell .admin-bar .theme-select { border: 0; margin: 0; padding: 0; gap: 8px; }
+.admin-bar .theme-select select { padding: 6px 10px; }
+.admin-shell button, .admin-shell input, .admin-shell select, .admin-actions a, .admin-shell a.primary {
+  font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+  border-radius: 12px; padding: 10px 15px; min-width: 0; max-width: 100%;
+}
+.admin-shell button, .admin-shell select, .admin-actions a, .admin-shell a.primary { cursor: pointer; font-weight: 600; }
+.admin-shell button:disabled { cursor: wait; opacity: .6; }
+.admin-shell button:hover, .admin-actions a:hover { border-color: var(--accent); }
+.admin-shell :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.admin-shell .primary, .admin-shell a.primary { color: white; background: var(--accent-btn); border-color: transparent; border-radius: 99px; padding-inline: 20px; }
+.admin-shell .primary:hover { background: var(--accent-dark); text-decoration: none; }
+.admin-shell .danger, .admin-shell [role=alert] { color: #ac233d; }
+.admin-surface { background: var(--card); box-shadow: 0 14px 42px color-mix(in srgb, var(--ink) 6%, transparent); border: 1px solid var(--line); border-radius: 22px; }
+.admin-shell h1 { font-size: clamp(1.9rem,4vw,2.55rem); margin: 4px 0 0; line-height: 1.3; }
+.admin-title { justify-content: space-between; margin: 40px 0 22px; }
+.admin-caption { color: var(--accent-dark); font-size: .9rem; font-weight: 650; }
+.admin-tabs { border-bottom: 1px solid var(--line); gap: 28px; }
+.admin-tabs button, .admin-tags button { border: none; background: transparent; border-radius: 0; padding: 10px 0; color: var(--muted); }
+.admin-tabs button { border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.admin-tabs button[aria-pressed=true] { color: var(--accent-dark); border-color: var(--accent-btn); }
+.admin-tabs b, .admin-badge { border-radius: 99px; color: var(--accent-dark); background: color-mix(in srgb, var(--accent) 12%, var(--card)); font-size: .84rem; padding: 3px 10px; font-weight: 650; }
+.admin-tabs b { margin-left: 6px; }
+.admin-badge.muted { color: var(--muted); background: var(--bg); }
+.admin-tools, .admin-grant { margin: 22px 0; }
+.admin-grant { padding: 20px; }
+.admin-tools input, .admin-grant input { flex: 1; }
+.admin-tools select { max-width: 30%; }
+.admin-state { text-align: center; padding: 42px 18px; color: var(--muted); }
+.admin-notice { position: sticky; top: 10px; background: var(--card); padding: 12px 18px; border: 1px solid var(--line); border-radius: 14px; color: var(--accent-dark); overflow-wrap: anywhere; }
+.admin-row { padding: 24px 28px; justify-content: space-between; gap: 20px; }
+.admin-row + .admin-row { border-top: 1px solid var(--line); }
+.admin-info { flex: 1 1 320px; min-width: 0; overflow-wrap: anywhere; }
+.admin-meta, .admin-info p, .admin-login p { color: var(--muted); font-size: .92rem; }
+.admin-meta { font-size: .85rem; }
+.admin-meta strong { color: var(--accent-dark); }
+.admin-row h2 { font-size: 1.22rem; margin: 8px 0 2px; }
+.admin-row h2 a { color: inherit; }
+.admin-info p { margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.admin-tags { margin-top: 8px; gap: 4px 14px; }
+.admin-tags button { padding: 2px 0; font-size: .85rem; color: var(--accent-dark); }
+.admin-actions { gap: 7px; font-size: .88rem; }
+.admin-actions button, .admin-actions a, .admin-bar button { padding: 8px 13px; border-radius: 99px; }
+.admin-actions a { color: var(--accent-dark); background: var(--bg); }
+.admin-login { max-width: 456px; padding: clamp(22px, 5vw, 38px); margin: clamp(30px, 8vh, 96px) auto 0; text-align: center; }
+.admin-login h1 { font-size: 2rem; }
+.admin-login .shield { color: var(--accent-dark); }
+.admin-login p { margin: 8px 0 0; }
+.admin-login form { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; text-align: left; margin-top: 14px; }
+.admin-login label { margin-top: 10px; font-size: .94rem; font-weight: 600; }
+.admin-login input { width: 100%; }
+.admin-login .password-input { position: relative; }
+.admin-login #password { padding-right: 72px; }
+.password-input button { position: absolute; inset: 3px 4px 3px auto; background: transparent; border: none; font-size: .9rem; color: var(--accent-dark); padding: 0 12px; }
+.admin-login .primary { margin-top: 18px; min-height: 48px; }
+.admin-login .back-link { display: inline-block; margin-top: 20px; font-size: .92rem; }
+@media (max-width: 660px) {
+  .admin-shell { padding: 0 16px 36px; }
+  .admin-bar { gap: 10px; justify-content: space-between; }
+  .admin-shell:not(.login-shell) .admin-brand { flex-basis: 100%; }
+  .admin-title { margin: 24px 0 14px; }
+  .admin-title a.primary { font-size: .9rem; padding: 10px 14px; }
+  .admin-row, .admin-grant { padding: 16px; gap: 14px; }
+  .admin-tools, .admin-grant { gap: 8px; margin: 16px 0; }
+  .admin-tools input, .admin-grant input, .admin-grant strong { flex-basis: 100%; }
+  .admin-tools select, .admin-grant select { flex: 1; max-width: 100%; }
+  .admin-actions button, .admin-actions a { padding: 8px 10px; }
+  .admin-actions { font-size: .84rem; }
+}

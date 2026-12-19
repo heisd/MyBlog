@@ -1,3 +1,4 @@
+import { adminKey, signOut, verifyAdmin } from "../lib/admin-api.js";
 import "../lib/md-html.js";
 
 export function startPage() {
@@ -22,10 +23,8 @@ export function startPage() {
   }
   try {
     const API_BASE = "https://myblogbackend-njns.onrender.com";
-    const AUTH_TOKEN_KEY = "adminToken";
     const TAG_SUGGESTIONS = ["视觉", "语音", "AI", "机器人", "嵌入式"];
 
-    let authToken = localStorage.getItem(AUTH_TOKEN_KEY) || "";
     let editingId = new URLSearchParams(location.search).get("id");
     let currentTags = [];
     let editorMode = "html"; // 'html' | 'md'
@@ -68,16 +67,13 @@ export function startPage() {
     }
 
     /* ===== 鉴权 ===== */
-    function redirectToLogin() {
-      localStorage.removeItem(AUTH_TOKEN_KEY);
-      window.location.href = "/admin-login";
-    }
     async function authFetch(url, options = {}) {
       const headers = { ...(options.headers || {}) };
+      const authToken = localStorage.getItem(adminKey);
       if (authToken) headers.Authorization = `Bearer ${authToken}`;
       const response = await fetch(url, { ...options, headers });
       if (response.status === 401) {
-        redirectToLogin();
+        signOut();
         throw new Error("登录状态已失效，请重新登录。");
       }
       return response;
@@ -88,11 +84,17 @@ export function startPage() {
       catch { throw new Error(`服务器返回异常（HTTP ${response.status}），请稍后重试。`); }
     }
     async function verifySession() {
-      if (!authToken) { redirectToLogin(); return false; }
       try {
-        const response = await authFetch(`${API_BASE}/api/auth/verify`);
-        return response.ok;
-      } catch { redirectToLogin(); return false; }
+        await verifyAdmin();
+        return true;
+      } catch (error) {
+        const retry = document.createElement("button");
+        retry.className = "btn ghost";
+        retry.textContent = "重新加载";
+        retry.onclick = () => location.reload();
+        $("loading-screen").replaceChildren(error.message, retry);
+        return false;
+      }
     }
 
     /* ===== 编辑模式（HTML / Markdown）与转换 ===== */
