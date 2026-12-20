@@ -252,6 +252,7 @@ export function startPage() {
       return `
         <article class="post-card" data-id="${escapeHtml(p.id)}" style="--i:${i}">
           <div class="post-meta">
+            ${p.pinned ? '<strong class="author">置顶</strong>' : ""}
             ${authorChip(p.authorUsername)}${petBadge(p.authorUsername)}
             <time>${escapeHtml(fmtDate(p.createdAt))}</time>
           </div>
@@ -291,7 +292,7 @@ export function startPage() {
       });
       if (order.value !== "recent") {
         const field = order.value === "likes" ? "likeCount" : "replyCount";
-        results.sort((a, b) => (b[field] || 0) - (a[field] || 0));
+        results.sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || (b[field] || 0) - (a[field] || 0));
       }
       document.getElementById("post-total").textContent = results.length;
       document.getElementById("forum-limit").hidden = listPosts.length < 200;
@@ -424,7 +425,10 @@ export function startPage() {
           ${p.canDelete ? `<button type="button" class="button button-ghost button-danger" data-del-post="${escapeHtml(p.id)}">删除帖子</button>` : ""}
         </div>
         <div class="md-body" style="margin-top:14px;">${mdToSafeHtml(p.content)}</div>
-        <div class="post-meta" style="margin-top:18px;margin-bottom:0;">${likeBtnHtml(p)}</div>`;
+        <div class="post-meta" style="margin-top:18px;margin-bottom:0;">${likeBtnHtml(p)}
+          ${!me.isAdmin && !p.canDelete && p.reportable ? '<button type="button" class="button button-ghost" data-report>举报帖子</button>' : ""}
+          <span role="status"></span>
+        </div>`;
     }
     function replyHtml(r) {
       return `
@@ -587,7 +591,30 @@ export function startPage() {
       listScroll = window.scrollY;
       router.push({ path: "/forum", query: { post: card.dataset.id } });
     });
-    document.getElementById("detail-post").addEventListener("click", (e) => {
+    document.getElementById("detail-post").addEventListener("click", async (e) => {
+      const report = e.target.closest("[data-report]");
+      if (report) {
+        const reason = prompt("请填写举报理由（1 至 300 字），仅管理员可见。")?.trim();
+        if (reason == null) return;
+        const msg = report.nextElementSibling;
+        if (!reason || reason.length > 300) {
+          msg.textContent = "举报理由需要 1 至 300 字。";
+          return;
+        }
+        report.disabled = true;
+        try {
+          const result = await api("/api/forum/posts/" + encodeURIComponent(currentPostId) + "/report", {
+            method: "POST", headers: accessHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ reason }),
+          });
+          msg.textContent = result.data?.message || "提交失败，请稍后重试。";
+          report.disabled = result.ok;
+        } catch {
+          report.disabled = false;
+          msg.textContent = "网络异常，请稍后重试。";
+        }
+        return;
+      }
       const likeBtn = e.target.closest("[data-like]");
       if (likeBtn) { toggleLike(likeBtn.getAttribute("data-like"), likeBtn); return; }
       const delBtn = e.target.closest("[data-del-post]");

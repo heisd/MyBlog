@@ -1,4 +1,5 @@
-const { adminDiscussions, adminVisitors } = require("./lib/admin-lists");
+const { allowed, registerModeration } = require("./lib/moderation");
+const { publicThreads, adminDiscussions, adminVisitors } = require("./lib/admin-lists");
 const { followList } = require("./lib/follow-list");
 const express = require("express");
 const { likedContent } = require("./lib/liked-content");
@@ -484,9 +485,10 @@ function verifyVisitorToken(token) {
 
 // 论坛、私信、空间等账号功能要求「访客已登录」或「管理员」其一。
 
-function requireVisitor(req, res, next) {
+async function requireVisitor(req, res, next) {
   const visitor = verifyVisitorToken((req.get("x-access-token") || "").trim());
   if (visitor) {
+    if (!await allowed(supabase, visitor.email, res)) return;
     req.visitor = visitor;
     return next();
   }
@@ -499,9 +501,10 @@ function requireVisitor(req, res, next) {
 }
 
 // Keep both identities for administrators who also have a visitor session.
-function requireProjectViewer(req, res, next) {
+async function requireProjectViewer(req, res, next) {
   res.set("Cache-Control", "private, no-store");
   const visitor = verifyVisitorToken((req.get("x-access-token") || "").trim());
+  if (visitor && !await allowed(supabase, visitor.email, res)) return;
   if (visitor) req.visitor = visitor;
   const admin = verifyAdminToken(readBearerToken(req));
   if (admin) req.adminSession = admin;
@@ -1705,6 +1708,7 @@ app.get("/api/access/config", (req, res) => {
 app.get("/api/access/verify", async (req, res) => {
   const visitor = verifyVisitorToken((req.get("x-access-token") || "").trim());
   if (!visitor) return res.status(401).json({ authenticated: false });
+  if (!await allowed(supabase, visitor.email, res)) return;
   const info = await getMemberInfo(visitor.email);
   const username = await getUsername(visitor.email);
   return res.json({ authenticated: true, email: visitor.email, username, member: info.member, memberUntil: info.memberUntil });
@@ -1970,6 +1974,7 @@ app.post("/api/access/login", async (req, res) => {
     return res.status(401).json({ message: "邮箱或密码不正确。" });
   }
 
+  if (!await allowed(supabase, email, res)) return;
   return res.json({ token: createVisitorToken(email), email });
 });
 
@@ -2119,6 +2124,11 @@ app.post("/api/admin/grant", async (req, res) => {
     console.error("Grant via link failed:", error.message);
     return res.status(500).json({ ok: false, message: "开通失败，请稍后再试或到后台手动操作。" });
   }
+});
+
+registerModeration(app, supabase, requireAdmin, requireVisitor, email => {
+  for (const stream of sseClients.get(email) || []) stream.end();
+  sseClients.delete(email);
 });
 
 app.get("/api/admin/discussions", requireAdmin, async (req, res) => {
@@ -2995,20 +3005,8 @@ app.get("/api/forum/posts", requireVisitor, async (req, res) => {
   res.set("Cache-Control", "private, no-store");
   try {
     // 公开论坛仅展示「已发布」帖子；草稿只在作者的「我的空间」可见。
-    let { data, error } = await supabase
-      .from("forum_posts")
-      .select("id, author_email, author_username, title, content, created_at, updated_at")
-      .neq("status", "draft")
-      .order("created_at", { ascending: false })
-      .limit(200);
-    // status 列未迁移时回退到不带过滤的查询（旧库全部视为已发布）。
-    if (error && isMissingColumn(error)) {
-      ({ data, error } = await supabase
-        .from("forum_posts")
-        .select("id, author_email, author_username, title, content, created_at, updated_at")
-        .order("created_at", { ascending: false })
-        .limit(200));
-    }
+    const { data, error } = await publicThreads(supabase,
+      "id,author_email,author_username,title,content,created_at,updated_at");
     if (error) {
       if (isMissingForumTable(error)) return res.json({ posts: [], needsMigration: true });
       throw error;
@@ -3045,7 +3043,7 @@ app.get("/api/forum/posts", requireVisitor, async (req, res) => {
     return res.json({
       authors,
       posts: posts.map((p) => ({
-        id: p.id,
+        pinned: p.pinned, id: p.id,
         authorUsername: p.author_username,
         title: p.title,
         excerpt: makeExcerpt(p.content),
@@ -3104,6 +3102,7 @@ app.get("/api/forum/posts/:id", requireVisitor, async (req, res) => {
         likeCount,
         liked,
         canEdit: isOwner,
+        reportable: typeof post.pinned === "boolean" && post.status !== "draft",
         canDelete: canDelete(post.author_email),
       },
       replies: (replies || []).map((r) => ({
@@ -3887,9 +3886,10 @@ app.post("/api/messages/typing", requireVisitor, async (req, res) => {
 });
 
 // 私信实时推送（SSE）。EventSource 不能带自定义头，令牌通过 ?token= 传入。
-app.get("/api/stream", (req, res) => {
+app.get("/api/stream", async (req, res) => {
   const visitor = verifyVisitorToken(String(req.query.token || "").trim());
   if (!visitor) return res.status(401).end();
+  if (!await allowed(supabase, visitor.email, res)) return;
   res.set({
     "Content-Type": "text/event-stream; charset=utf-8",
     "Cache-Control": "no-cache, no-transform",

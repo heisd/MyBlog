@@ -2,7 +2,10 @@ const DAY = 86400000;
 
 export function matchesStatus(kind, row, status, now) {
   if (!status) return true;
-  if (kind === "projects") return status === "pinned" ? row.pinned : (row.status || "published") === status;
+  if (kind === "reports") return row.status === status;
+  if (status === "banned") return Boolean(row.banned);
+  if (status === "pinned") return Boolean(row.pinned);
+  if (kind === "projects") return (row.status || "published") === status;
   if (kind === "discussions") return status === "unanswered" ? row.replyCount === 0 : row.replyCount > 0;
   if (row.pending) return status === "pending";
   const remaining = Date.parse(row.memberUntil) - now;

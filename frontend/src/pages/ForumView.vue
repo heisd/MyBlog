@@ -99,7 +99,7 @@ onBeforeUnmount(() => stop());
         </div>
       </div>
       <div id="posts"></div>
-      <p id="forum-limit" class="msg" hidden>搜索和筛选范围为最近发布的 200 篇帖子。</p>
+      <p id="forum-limit" class="msg" hidden>搜索和筛选范围为当前列表的 200 篇帖子，置顶优先。</p>
     </section>
 
     <!-- 详情视图 -->

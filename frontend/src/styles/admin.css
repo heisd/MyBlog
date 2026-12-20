@@ -125,3 +125,12 @@ body:has(.admin-shell) {
   .admin-results { gap: 0 8px; }
   .admin-results span { font-size: .82rem; }
 }
+
+.admin-tabs { flex-wrap: wrap; }
+.admin-info { overflow-wrap: anywhere; }
+@media (max-width: 510px) {
+  .admin-tabs { gap: 4px; }
+  .admin-tabs button { white-space: nowrap; }
+  .admin-tabs b { display: none; }
+  .admin-tabs button:nth-child(4) b { display: inline; }
+}

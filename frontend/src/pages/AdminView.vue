@@ -7,23 +7,27 @@ import "../styles/admin.css";
 
 const session = ref(null);
 const sessionError = ref("");
+const decisions = { pending: "待审核", returned: "已退回草稿", dismissed: "已驳回" };
 const sections = {
+  reports: { title: "举报审核", search: "搜索标题、作者或举报理由", choices: decisions },
+  events: { title: "操作日志", search: "搜索操作或对象" },
   projects: { title: "项目管理", search: "搜索标题、摘要或标签", choices: { published: "已发布", draft: "草稿", pinned: "已置顶" } },
-  visitors: { title: "会员管理", search: "搜索用户名或邮箱", choices: { member: "有效会员", expiring: "7 天内到期", expired: "已到期", ordinary: "非会员", pending: "待认领" } },
-  discussions: { title: "论坛讨论", search: "搜索帖子标题或作者", choices: { unanswered: "待回复", answered: "已有回复" } },
+  visitors: { title: "会员管理", search: "搜索用户名或邮箱", choices: { banned: "已封禁", member: "有效会员", expiring: "7 天内到期", expired: "已到期", ordinary: "非会员", pending: "待认领" } },
+  discussions: { title: "论坛讨论", search: "搜索帖子标题或作者", choices: { pinned: "已置顶", unanswered: "待回复", answered: "已有回复" } },
 };
 const tab = ref("projects");
 const now = ref(Date.now());
 const loading = reactive({});
 const page = ref(1);
 const pageSize = 12;
-const lists = reactive({ projects: null, visitors: null, discussions: null });
-const errors = reactive({ projects: "", visitors: "", discussions: "" });
+const fields = initial => reactive(Object.fromEntries(Object.keys(sections).map(key => [key, initial])));
+const lists = fields(null);
+const errors = fields("");
 const pending = ref(false);
 const notice = ref("");
 const failed = ref(false);
-const search = reactive({ projects: "", visitors: "", discussions: "" });
-const filter = reactive({ projects: "", visitors: "", discussions: "" });
+const search = fields("");
+const filter = fields("");
 const tag = ref("");
 const email = ref("");
 const months = ref(1);
@@ -47,6 +51,8 @@ const rows = computed(() => {
     if (!matchesStatus(kind, row, status, now.value)) return false;
     if (projects.value && tag.value && !row.tags?.includes(tag.value)) return false;
     const fields = projects.value ? [row.title, row.summary, ...(row.tags || [])]
+      : kind === "events" ? [row.action, row.target]
+      : kind === "reports" ? [row.reason, row.forum_posts?.title, row.forum_posts?.author_username]
       : kind === "visitors" ? [row.email, row.username] : [row.title, row.author];
     return fields.some(text => text?.toLowerCase().includes(q));
   });
@@ -70,7 +76,7 @@ async function init() {
   sessionError.value = "";
   try {
     session.value = await verifyAdmin();
-    Object.keys(sections).forEach(load);
+    ["projects", "visitors", "discussions", "reports"].forEach(load);
   } catch (e) { sessionError.value = e.message; }
 }
 onMounted(init);
@@ -97,24 +103,39 @@ async function load(kind) {
 function select(kind) {
   page.value = 1;
   tab.value = kind;
+  if (kind === "events" || kind === "reports") load(kind);
   notice.value = "";
 }
 
-async function update(kind, id, body, success) {
+async function update(kind, id, body, success, suffix = "") {
   if (pending.value || loading[kind]) return;
   pending.value = true;
   failed.value = false;
   notice.value = "正在保存…";
   try {
-    const path = kind === "projects" ? "/api/projects/" : "/api/admin/visitors/";
-    await adminApi(path + encodeURIComponent(id), body ? "PATCH" : "DELETE", body);
+    const path = kind === "projects" ? "/api/projects/" : "/api/admin/" + kind + "/";
+    await adminApi(path + encodeURIComponent(id) + suffix, body ? "PATCH" : "DELETE", body);
     notice.value = success;
     await load(kind);
+    if (kind === "reports") await load("discussions");
+    lists.events = null;
     return true;
   } catch (e) {
     failed.value = true;
     notice.value = e.message;
   } finally { pending.value = false; }
+}
+
+function changeBan(row) {
+  const action = row.banned ? "解除封禁" : "封禁";
+  if (confirm("确定对 " + row.email + " " + action + "？" + (row.banned ? "" : "该账号将无法登录或继续访问受限内容，会员期限不变。"))) {
+    update("visitors", row.email, { banned: !row.banned }, "已" + action + "。", "/banned");
+  }
+}
+
+function review(row, decision) {
+  const prompt = decision === "returned" ? "将帖子退回草稿、取消置顶并处理该帖全部待审举报" : "驳回这条举报";
+  if (confirm("确定" + prompt + "？")) update("reports", row.id, { decision }, decisions[decision] + "。");
 }
 
 function remove(row) {
@@ -175,9 +196,9 @@ function logout() {
         </button>
       </div>
       <nav class="admin-tabs" aria-label="管理内容">
-        <button v-for="(label, kind) in { projects: '项目', visitors: '会员', discussions: '论坛' }" :key="kind"
+        <button v-for="(label, kind) in { projects: '项目', visitors: '会员', discussions: '论坛', reports: '举报', events: '日志' }" :key="kind"
           :aria-pressed="tab === kind" :disabled="pending" @click="select(kind)">
-          {{ label }} <b>{{ lists[kind]?.length ?? "—" }}</b>
+          {{ label }} <b v-if="kind !== 'events'">{{ kind === "reports" ? lists.reports?.filter(r => r.status === "pending").length ?? "—" : lists[kind]?.length ?? "—" }}</b>
         </button>
       </nav>
       <form v-if="tab === 'visitors'" class="admin-surface admin-grant" @submit.prevent="grant(null, months)">
@@ -191,7 +212,7 @@ function logout() {
       </form>
       <div class="admin-tools" @input="page = 1" @change="page = 1">
         <input v-model="search[tab]" type="search" :placeholder="sections[tab].search" :aria-label="sections[tab].search">
-        <select v-model="filter[tab]" aria-label="状态筛选">
+        <select v-if="sections[tab].choices" v-model="filter[tab]" aria-label="状态筛选">
           <option value="">全部状态</option>
           <option v-for="(label, value) in sections[tab].choices" :key="value" :value="value">{{ label }}</option>
         </select>
@@ -201,15 +222,15 @@ function logout() {
         </select>
       </div>
       <div class="admin-results">
-        <span v-if="lists[tab]" role="status">匹配 {{ rows.length }} 条{{ tab === "discussions" ? " · 仅统计最近 200 篇已发布帖子" : "" }}</span>
+        <span v-if="lists[tab]" role="status">匹配 {{ rows.length }} 条{{ tab === "discussions" ? " · 最多 200 篇已发布帖子，置顶优先" : tab === "reports" ? " · 最多 200 条，待审核优先" : tab === "events" ? " · 最近 200 条" : "" }}</span>
         <button v-if="search[tab] || filter[tab] || (projects && tag)" @click="focusList(tab)">清除筛选</button>
         <button :disabled="loading[tab] || pending" @click="load(tab)">{{ loading[tab] ? "刷新中…" : "刷新列表" }}</button>
       </div>
       <p v-if="notice" id="message" :role="failed ? 'alert' : 'status'" class="admin-notice">{{ notice }}</p>
-      <section class="admin-surface" :id="projects ? 'project-list' : tab === 'visitors' ? 'visitor-list' : 'discussion-list'">
+      <section class="admin-surface" :id="projects ? 'project-list' : tab === 'visitors' ? 'visitor-list' : tab === 'discussions' ? 'discussion-list' : tab + '-list'">
         <div v-if="errors[tab]" class="admin-state" role="alert">{{ errors[tab] }} <button @click="load(tab)">重新加载</button></div>
         <div v-else-if="!lists[tab]" class="admin-state" role="status">正在加载…</div>
-        <div v-else-if="!rows.length" class="admin-state">{{ lists[tab].length ? "没有匹配的结果，请调整搜索或筛选条件。" : projects ? "还没有项目。" : tab === "visitors" ? "还没有注册用户。" : "还没有已发布的帖子。" }}</div>
+        <div v-else-if="!rows.length" class="admin-state">{{ lists[tab].length ? "没有匹配的结果，请调整搜索或筛选条件。" : projects ? "还没有项目。" : tab === "visitors" ? "还没有注册用户。" : tab === "reports" ? "暂时没有举报。" : tab === "events" ? "暂时没有操作记录。" : "还没有已发布的帖子。" }}</div>
         <article v-for="row in visible" :key="row.id || row.email" class="admin-row">
           <template v-if="projects">
             <div class="admin-info">
@@ -231,15 +252,39 @@ function logout() {
               <button class="danger" :disabled="pending" @click="remove(row)">删除</button>
             </div>
           </template>
+          <template v-else-if="tab === 'events'">
+            <div class="admin-info">
+              <div class="admin-meta"><span class="admin-badge">{{ row.action }}</span><time>{{ new Date(row.created_at).toLocaleString("zh-CN") }}</time></div>
+              <p>{{ row.target }}</p>
+            </div>
+          </template>
+          <template v-else-if="tab === 'reports'">
+            <div class="admin-info">
+              <div class="admin-meta">
+                <span class="admin-badge" :class="{ muted: row.status !== 'pending' }">{{ decisions[row.status] }}</span>
+                <span>{{ row.forum_posts?.author_username }}</span><time>{{ date(row.created_at) }}</time>
+              </div>
+              <h2>{{ row.forum_posts?.title }}</h2>
+              <p>举报理由 · {{ row.reason }}</p>
+            </div>
+            <div class="admin-actions">
+              <a :href="'/forum?post=' + encodeURIComponent(row.post_id)" target="_blank" rel="noopener">查看帖子 ↗</a>
+              <template v-if="row.status === 'pending'">
+                <button :disabled="pending" @click="review(row, 'dismissed')">驳回举报</button>
+                <button class="danger" :disabled="pending" @click="review(row, 'returned')">退回草稿</button>
+              </template>
+            </div>
+          </template>
           <template v-else-if="tab === 'discussions'">
             <div class="admin-info">
               <div class="admin-meta">
                 <span class="admin-badge" :class="{ muted: row.replyCount }">{{ row.replyCount ? row.replyCount + " 条回复" : "待回复" }}</span>
-                <span>{{ row.author }}</span><time>{{ date(row.createdAt) }}</time>
+                <strong v-if="row.pinned">已置顶</strong><span>{{ row.author }}</span><time>{{ date(row.createdAt) }}</time>
               </div>
               <h2>{{ row.title }}</h2>
             </div>
             <div class="admin-actions">
+              <button v-if="row.pinned != null" :disabled="pending" @click="update(tab, row.id, { pinned: !row.pinned }, row.pinned ? '已取消置顶。' : '已置顶。', '/pinned')">{{ row.pinned ? "取消置顶" : "置顶" }}</button>
               <a :href="'/forum?post=' + encodeURIComponent(row.id)" target="_blank" rel="noopener">查看讨论 ↗</a>
             </div>
           </template>
@@ -248,13 +293,14 @@ function logout() {
               <div class="admin-meta">
                 <span class="admin-badge" :class="{ muted: !matchesStatus(tab, row, 'member', now) }">{{ row.pending ? "待认领" : matchesStatus(tab, row, "member", now) ? "会员" : matchesStatus(tab, row, "expired", now) ? "已到期" : "普通用户" }}</span>
                 <strong v-if="matchesStatus(tab, row, 'expiring', now)">7 天内到期</strong>
-                <span v-if="row.memberUntil">会员到期 {{ date(row.memberUntil) }}</span>
+                <strong v-if="row.banned">已封禁</strong><span v-if="row.memberUntil">会员到期 {{ date(row.memberUntil) }}</span>
               </div>
               <h2>{{ row.username || row.email }}</h2>
               <p v-if="row.username">{{ row.email }}</p>
               <p>{{ row.pending ? "尚未完成邮箱注册" : "注册于 " + date(row.createdAt) }}</p>
             </div>
             <div class="admin-actions">
+              <button v-if="!row.pending && row.banned != null" :disabled="pending" @click="changeBan(row)">{{ row.banned ? "解封" : "封禁" }}</button>
               <button v-if="!row.pending" :disabled="pending" @click="grant(row, 1)">＋1 个月</button>
               <button v-if="matchesStatus(tab, row, 'member', now)" :disabled="pending" @click="revoke(row)">取消会员</button>
               <button class="danger" :disabled="pending" @click="remove(row)">删除账号</button>
