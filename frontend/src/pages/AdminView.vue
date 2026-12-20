@@ -1,68 +1,107 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, onBeforeUnmount, reactive, ref } from "vue";
 import { adminApi, verifyAdmin, signOut } from "../lib/admin-api.js";
+import { matchesStatus, renewalDate } from "../lib/admin-overview.js";
 import ThemeSelect from "../components/ThemeSelect.vue";
 import "../styles/admin.css";
 
 const session = ref(null);
 const sessionError = ref("");
+const sections = {
+  projects: { title: "项目管理", search: "搜索标题、摘要或标签", choices: { published: "已发布", draft: "草稿", pinned: "已置顶" } },
+  visitors: { title: "会员管理", search: "搜索用户名或邮箱", choices: { member: "有效会员", expiring: "7 天内到期", expired: "已到期", ordinary: "非会员", pending: "待认领" } },
+  discussions: { title: "论坛讨论", search: "搜索帖子标题或作者", choices: { unanswered: "待回复", answered: "已有回复" } },
+};
 const tab = ref("projects");
-const lists = reactive({ projects: null, visitors: null });
-const errors = reactive({ projects: "", visitors: "" });
+const now = ref(Date.now());
+const loading = reactive({});
+const page = ref(1);
+const pageSize = 12;
+const lists = reactive({ projects: null, visitors: null, discussions: null });
+const errors = reactive({ projects: "", visitors: "", discussions: "" });
 const pending = ref(false);
 const notice = ref("");
 const failed = ref(false);
-const search = reactive({ projects: "", visitors: "" });
-const filter = reactive({ projects: "", visitors: "" });
+const search = reactive({ projects: "", visitors: "", discussions: "" });
+const filter = reactive({ projects: "", visitors: "", discussions: "" });
 const tag = ref("");
 const email = ref("");
 const months = ref(1);
 const projects = computed(() => tab.value === "projects");
 const tags = computed(() => [...new Set((lists.projects || []).flatMap(p => p.tags || []))].sort());
-const choices = computed(() => projects.value
-  ? { published: "已发布", draft: "草稿", pinned: "已置顶" }
-  : { member: "会员", ordinary: "普通用户", pending: "待认领" });
+const overview = computed(() => [
+  ["projects", "draft", "项目草稿"],
+  ["visitors", "member", "有效会员"],
+  ["visitors", "expiring", "7 天内到期"],
+  ["discussions", "unanswered", "待回复帖子"],
+].map(([kind, status, label]) => ({
+  kind, status, label,
+  count: errors[kind] ? null : lists[kind]?.filter(row => matchesStatus(kind, row, status, now.value)).length,
+})));
+const recipient = computed(() => lists.visitors?.find(v => v.email.toLowerCase() === email.value.trim().toLowerCase()));
 const rows = computed(() => {
-  const q = search[tab.value].trim().toLowerCase();
-  const status = filter[tab.value];
-  return (lists[tab.value] || []).filter(row => {
-    if (projects.value) {
-      if (status === "pinned" ? !row.pinned : status && (row.status || "published") !== status) return false;
-      if (tag.value && !row.tags?.includes(tag.value)) return false;
-      return [row.title, row.summary, ...(row.tags || [])].some(text => (text || "").toLowerCase().includes(q));
-    }
-    const kind = row.pending ? "pending" : row.member ? "member" : "ordinary";
-    return (!status || kind === status) && row.email.toLowerCase().includes(q);
+  const kind = tab.value;
+  const q = search[kind].trim().toLowerCase();
+  const status = filter[kind];
+  const result = (lists[kind] || []).filter(row => {
+    if (!matchesStatus(kind, row, status, now.value)) return false;
+    if (projects.value && tag.value && !row.tags?.includes(tag.value)) return false;
+    const fields = projects.value ? [row.title, row.summary, ...(row.tags || [])]
+      : kind === "visitors" ? [row.email, row.username] : [row.title, row.author];
+    return fields.some(text => text?.toLowerCase().includes(q));
   });
+  if (status === "expiring") result.sort((a,b) => Date.parse(a.memberUntil) - Date.parse(b.memberUntil));
+  return result;
 });
+const pages = computed(() => Math.ceil(rows.value.length / pageSize));
+const visible = computed(() => rows.value.slice((page.value - 1) * pageSize, page.value * pageSize));
+function focusList(kind, status = "") {
+  select(kind);
+  search[kind] = "";
+  filter[kind] = status;
+  if (kind === "projects") tag.value = "";
+}
+function goPage(number) {
+  page.value = number;
+  document.querySelector(".admin-tools").scrollIntoView({ block: "start" });
+}
 
 async function init() {
   sessionError.value = "";
   try {
     session.value = await verifyAdmin();
-    load("projects");
-    load("visitors");
+    Object.keys(sections).forEach(load);
   } catch (e) { sessionError.value = e.message; }
 }
 onMounted(init);
+const clock = setInterval(() => { now.value = Date.now(); }, 60000);
+onBeforeUnmount(() => clearInterval(clock));
 
 async function load(kind) {
+  if (loading[kind]) return;
+  loading[kind] = true;
   errors[kind] = "";
   try {
     const data = await adminApi("/api/admin/" + kind);
     if (!Array.isArray(data)) throw new Error("列表暂时不可用。");
     lists[kind] = data;
+    now.value = Date.now();
     if (kind === "projects" && !tags.value.includes(tag.value)) tag.value = "";
-  } catch (e) { errors[kind] = e.message; }
+    if (kind === tab.value) page.value = Math.min(page.value, pages.value || 1);
+  } catch (e) {
+    lists[kind] = null;
+    errors[kind] = e.message;
+  } finally { loading[kind] = false; }
 }
 
 function select(kind) {
+  page.value = 1;
   tab.value = kind;
   notice.value = "";
 }
 
 async function update(kind, id, body, success) {
-  if (pending.value) return;
+  if (pending.value || loading[kind]) return;
   pending.value = true;
   failed.value = false;
   notice.value = "正在保存…";
@@ -85,9 +124,12 @@ function remove(row) {
   }
 }
 
-async function grant() {
-  const target = email.value.trim().toLowerCase();
-  if (await update("visitors", target, { extendMonths: months.value }, "已为 " + target + " 开通或续费 " + months.value + " 个月会员。")) email.value = "";
+async function grant(row, duration) {
+  const target = row?.email || email.value.trim().toLowerCase();
+  const account = row || recipient.value;
+  const expiry = account ? date(renewalDate(account.memberUntil, duration, Date.now())) : "以服务器记录为准";
+  if (!confirm("为 " + target + " 增加 " + duration + " 个月会员？每月按 30 天计算。预计到期日为 " + expiry + "。")) return;
+  if (await update("visitors", target, { extendMonths: duration }, "已为 " + target + " 增加 " + duration + " 个月会员。") && !row) email.value = "";
 }
 
 function revoke(row) {
@@ -121,40 +163,54 @@ function logout() {
     <template v-else>
       <div class="admin-title">
         <div><span class="admin-caption">管理后台 · {{ session.username }}</span>
-          <h1>{{ projects ? "项目管理" : "会员管理" }}</h1></div>
+          <h1>{{ sections[tab].title }}</h1></div>
         <a v-if="projects" class="primary" href="/editor">＋ 新建项目</a>
       </div>
+      <div class="admin-summary" aria-label="后台概览">
+        <button v-for="item in overview" :key="item.status" :disabled="pending"
+          :aria-pressed="item.kind === tab && filter[tab] === item.status"
+          @click="focusList(item.kind, item.status)">
+          <span>{{ item.label }} <span aria-hidden="true">↗</span></span>
+          <b>{{ item.count ?? "—" }}</b>
+        </button>
+      </div>
       <nav class="admin-tabs" aria-label="管理内容">
-        <button v-for="(label, kind) in { projects: '项目', visitors: '用户与会员' }" :key="kind"
+        <button v-for="(label, kind) in { projects: '项目', visitors: '会员', discussions: '论坛' }" :key="kind"
           :aria-pressed="tab === kind" :disabled="pending" @click="select(kind)">
           {{ label }} <b>{{ lists[kind]?.length ?? "—" }}</b>
         </button>
       </nav>
-      <form v-if="!projects" class="admin-surface admin-grant" @submit.prevent="grant">
+      <form v-if="tab === 'visitors'" class="admin-surface admin-grant" @submit.prevent="grant(null, months)">
         <strong>开通或续费会员</strong>
         <input v-model="email" id="visitor-add-email" aria-label="已注册邮箱" type="email" placeholder="输入已注册邮箱" required :disabled="pending">
         <select v-model="months" aria-label="会员期限" :disabled="pending">
           <option v-for="n in [1,3,6,12]" :key="n" :value="n">{{ n }} 个月</option>
         </select>
-        <button class="primary" :disabled="pending">确认开通</button>
+        <button class="primary" :disabled="pending || loading.visitors || recipient?.pending">核对并开通</button>
+        <small v-if="recipient">{{ recipient.pending ? "该账号尚未完成注册。" : "预计到期日 " + date(renewalDate(recipient.memberUntil, months, now)) + " · 每月按 30 天计算" }}</small>
       </form>
-      <div class="admin-tools">
-        <input v-model="search[tab]" type="search" :placeholder="projects ? '搜索标题、摘要或标签' : '搜索用户邮箱'" :aria-label="projects ? '搜索项目' : '搜索用户'">
+      <div class="admin-tools" @input="page = 1" @change="page = 1">
+        <input v-model="search[tab]" type="search" :placeholder="sections[tab].search" :aria-label="sections[tab].search">
         <select v-model="filter[tab]" aria-label="状态筛选">
           <option value="">全部状态</option>
-          <option v-for="(label, value) in choices" :key="value" :value="value">{{ label }}</option>
+          <option v-for="(label, value) in sections[tab].choices" :key="value" :value="value">{{ label }}</option>
         </select>
         <select v-if="projects && tags.length" v-model="tag" aria-label="标签筛选">
           <option value="">全部标签</option>
           <option v-for="value in tags" :key="value">{{ value }}</option>
         </select>
       </div>
+      <div class="admin-results">
+        <span v-if="lists[tab]" role="status">匹配 {{ rows.length }} 条{{ tab === "discussions" ? " · 仅统计最近 200 篇已发布帖子" : "" }}</span>
+        <button v-if="search[tab] || filter[tab] || (projects && tag)" @click="focusList(tab)">清除筛选</button>
+        <button :disabled="loading[tab] || pending" @click="load(tab)">{{ loading[tab] ? "刷新中…" : "刷新列表" }}</button>
+      </div>
       <p v-if="notice" id="message" :role="failed ? 'alert' : 'status'" class="admin-notice">{{ notice }}</p>
-      <section class="admin-surface" :id="projects ? 'project-list' : 'visitor-list'">
+      <section class="admin-surface" :id="projects ? 'project-list' : tab === 'visitors' ? 'visitor-list' : 'discussion-list'">
         <div v-if="errors[tab]" class="admin-state" role="alert">{{ errors[tab] }} <button @click="load(tab)">重新加载</button></div>
         <div v-else-if="!lists[tab]" class="admin-state" role="status">正在加载…</div>
-        <div v-else-if="!rows.length" class="admin-state">{{ lists[tab].length ? "没有匹配的结果，请调整搜索或筛选条件。" : projects ? "还没有项目。" : "还没有注册用户。" }}</div>
-        <article v-for="row in errors[tab] ? [] : rows" :key="row.id || row.email" class="admin-row">
+        <div v-else-if="!rows.length" class="admin-state">{{ lists[tab].length ? "没有匹配的结果，请调整搜索或筛选条件。" : projects ? "还没有项目。" : tab === "visitors" ? "还没有注册用户。" : "还没有已发布的帖子。" }}</div>
+        <article v-for="row in visible" :key="row.id || row.email" class="admin-row">
           <template v-if="projects">
             <div class="admin-info">
               <div class="admin-meta">
@@ -165,7 +221,7 @@ function logout() {
               <h2><a :href="'/project/' + encodeURIComponent(row.id)">{{ row.title }}</a></h2>
               <p v-if="row.summary">{{ row.summary }}</p>
               <div v-if="row.tags?.length" class="admin-tags">
-                <button v-for="t in row.tags" :key="t" @click="tag = tag === t ? '' : t"># {{ t }}</button>
+                <button v-for="t in row.tags" :key="t" @click="page = 1; tag = tag === t ? '' : t"># {{ t }}</button>
               </div>
             </div>
             <div class="admin-actions">
@@ -175,23 +231,42 @@ function logout() {
               <button class="danger" :disabled="pending" @click="remove(row)">删除</button>
             </div>
           </template>
+          <template v-else-if="tab === 'discussions'">
+            <div class="admin-info">
+              <div class="admin-meta">
+                <span class="admin-badge" :class="{ muted: row.replyCount }">{{ row.replyCount ? row.replyCount + " 条回复" : "待回复" }}</span>
+                <span>{{ row.author }}</span><time>{{ date(row.createdAt) }}</time>
+              </div>
+              <h2>{{ row.title }}</h2>
+            </div>
+            <div class="admin-actions">
+              <a :href="'/forum?post=' + encodeURIComponent(row.id)" target="_blank" rel="noopener">查看讨论 ↗</a>
+            </div>
+          </template>
           <template v-else>
             <div class="admin-info">
               <div class="admin-meta">
-                <span class="admin-badge" :class="{ muted: !row.member }">{{ row.pending ? "待认领" : row.member ? "会员" : "普通用户" }}</span>
+                <span class="admin-badge" :class="{ muted: !matchesStatus(tab, row, 'member', now) }">{{ row.pending ? "待认领" : matchesStatus(tab, row, "member", now) ? "会员" : matchesStatus(tab, row, "expired", now) ? "已到期" : "普通用户" }}</span>
+                <strong v-if="matchesStatus(tab, row, 'expiring', now)">7 天内到期</strong>
                 <span v-if="row.memberUntil">会员到期 {{ date(row.memberUntil) }}</span>
               </div>
-              <h2>{{ row.email }}</h2>
+              <h2>{{ row.username || row.email }}</h2>
+              <p v-if="row.username">{{ row.email }}</p>
               <p>{{ row.pending ? "尚未完成邮箱注册" : "注册于 " + date(row.createdAt) }}</p>
             </div>
             <div class="admin-actions">
-              <button v-if="!row.pending" :disabled="pending" @click="update(tab, row.email, { extendMonths: 1 }, '会员期限已增加 1 个月。')">＋1 个月</button>
-              <button v-if="row.member" :disabled="pending" @click="revoke(row)">取消会员</button>
+              <button v-if="!row.pending" :disabled="pending" @click="grant(row, 1)">＋1 个月</button>
+              <button v-if="matchesStatus(tab, row, 'member', now)" :disabled="pending" @click="revoke(row)">取消会员</button>
               <button class="danger" :disabled="pending" @click="remove(row)">删除账号</button>
             </div>
           </template>
         </article>
       </section>
+      <nav v-if="pages > 1" class="admin-pages" aria-label="列表分页">
+        <button :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
+        <span>{{ page }} / {{ pages }}</span>
+        <button :disabled="page >= pages" @click="goPage(page + 1)">下一页</button>
+      </nav>
     </template>
   </main>
 </template>

@@ -1,3 +1,4 @@
+const { adminDiscussions, adminVisitors } = require("./lib/admin-lists");
 const { followList } = require("./lib/follow-list");
 const express = require("express");
 const { likedContent } = require("./lib/liked-content");
@@ -2120,32 +2121,21 @@ app.post("/api/admin/grant", async (req, res) => {
   }
 });
 
+app.get("/api/admin/discussions", requireAdmin, async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  try {
+    return res.json(await adminDiscussions(supabase));
+  } catch (error) {
+    console.error("Admin discussions failed:", error.code);
+    return res.status(503).json({ message: "暂时无法加载论坛讨论，请稍后重试。" });
+  }
+});
+
 // 后台：会员管理（列出访客、授予/续费/取消会员）
 app.get("/api/admin/visitors", requireAdmin, async (req, res) => {
   res.set("Cache-Control", "private, no-store");
   try {
-    let { data, error } = await supabase
-      .from("visitors")
-      .select("email, member_until, created_at, password_hash")
-      .order("created_at", { ascending: false });
-    if (error && isMissingColumn(error)) {
-      ({ data, error } = await supabase
-        .from("visitors")
-        .select("email, created_at, password_hash")
-        .order("created_at", { ascending: false }));
-    }
-    if (error) throw error;
-    const now = Date.now();
-    return res.json(
-      (data || []).map((v) => ({
-        email: v.email,
-        createdAt: v.created_at,
-        memberUntil: v.member_until || null,
-        member: v.member_until ? new Date(v.member_until).getTime() > now : false,
-        // 密码为空 = 管理员手动添加、本人尚未注册认领。
-        pending: !v.password_hash,
-      }))
-    );
+    return res.json(await adminVisitors(supabase));
   } catch (error) {
     console.error("List visitors failed:", error.message);
     return res.status(500).json({ message: "加载会员失败。", error: error.message });
