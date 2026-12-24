@@ -1,3 +1,4 @@
+import { getApiBase } from "../lib/api-base.js";
 import { adminKey, signOut, verifyAdmin } from "../lib/admin-api.js";
 import "../lib/md-html.js";
 
@@ -22,7 +23,7 @@ export function startPage() {
     patched = false;
   }
   try {
-    const API_BASE = "https://myblogbackend-njns.onrender.com";
+    const API_BASE = getApiBase();
     const TAG_SUGGESTIONS = ["视觉", "语音", "AI", "机器人", "嵌入式"];
 
     let editingId = new URLSearchParams(location.search).get("id");

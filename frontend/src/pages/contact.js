@@ -1,3 +1,5 @@
+import { getApiBase } from "../lib/api-base.js";
+
 export function startPage() {
   const stops = [];
   const docAdd = Document.prototype.addEventListener;
@@ -19,7 +21,7 @@ export function startPage() {
     patched = false;
   }
   try {
-    const API_BASE = "https://myblogbackend-njns.onrender.com";
+    const API_BASE = getApiBase();
     const CONTACT_EMAIL = "2284610019@qq.com";
 
     const form = document.getElementById("contact-form");

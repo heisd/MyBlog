@@ -1,3 +1,4 @@
+import { getApiBase } from "../lib/api-base.js";
 import { projectLoginUrl } from "../lib/project-login.js";
 import { likeButton, bindLikes } from "../lib/like-button.js";
 import x2Diagram from "../components/x2-diagram.html?raw";
@@ -32,9 +33,7 @@ export function startPage() {
     patched = false;
   }
   try {
-    const API_BASE = (location.hostname === "localhost" || location.hostname === "127.0.0.1")
-      ? location.origin
-      : "https://myblogbackend-njns.onrender.com";
+    const API_BASE = getApiBase();
 
     function accessHeaders() {
       const headers = {};

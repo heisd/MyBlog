@@ -12,10 +12,19 @@ export const themes = [
   { id: "pink", label: "樱粉", loadFont: sans },
 ];
 
-const key = "blog-theme";
-export const theme = ref("warm");
+export const colorSchemes = [
+  { id: "light", label: "浅色" },
+  { id: "dark", label: "深色" },
+  { id: "auto", label: "自动" },
+];
 
-function apply(value) {
+const themeKey = "blog-theme";
+const schemeKey = "blog-color-scheme";
+
+export const theme = ref("warm");
+export const colorScheme = ref("auto");
+
+function applyTheme(value) {
   const selected = themes.find(item => item.id === value) || themes[0];
   theme.value = selected.id;
   selected.loadFont().catch(() => { /* System fonts remain usable offline. */ });
@@ -23,18 +32,36 @@ function apply(value) {
   else document.documentElement.dataset.theme = theme.value;
 }
 
+function applyScheme(value) {
+  const selected = colorSchemes.find(item => item.id === value) || colorSchemes[2];
+  colorScheme.value = selected.id;
+  if (colorScheme.value === "auto") delete document.documentElement.dataset.scheme;
+  else document.documentElement.dataset.scheme = colorScheme.value;
+}
+
 export function initTheme() {
   try {
-    apply(localStorage.getItem(key));
+    applyTheme(localStorage.getItem(themeKey));
+    applyScheme(localStorage.getItem(schemeKey) || "auto");
   } catch {
-    apply("warm");
+    applyTheme("warm");
+    applyScheme("auto");
   }
 }
 
 export function selectTheme(value) {
-  apply(value);
+  applyTheme(value);
   try {
-    localStorage.setItem(key, theme.value);
+    localStorage.setItem(themeKey, theme.value);
+  } catch {
+    // Keep the current selection even when browser storage is disabled.
+  }
+}
+
+export function selectColorScheme(value) {
+  applyScheme(value);
+  try {
+    localStorage.setItem(schemeKey, colorScheme.value);
   } catch {
     // Keep the current selection even when browser storage is disabled.
   }

@@ -1,4 +1,6 @@
 <script setup>
+import { colorScheme, colorSchemes, selectColorScheme } from "../lib/theme.js";
+
 const year = new Date().getFullYear();
 </script>
 
@@ -16,6 +18,15 @@ const year = new Date().getFullYear();
           <a href="/about">关于</a>
           <a href="/contact">联系</a>
         </nav>
+        <div class="footer-scheme" role="group" aria-label="外观模式">
+          <button
+            v-for="item in colorSchemes"
+            :key="item.id"
+            type="button"
+            :aria-pressed="colorScheme === item.id ? 'true' : 'false'"
+            @click="selectColorScheme(item.id)"
+          >{{ item.label }}</button>
+        </div>
         <p class="site-footer-year">© {{ year }} Heisd.Stark</p>
       </div>
     </div>
@@ -74,7 +85,7 @@ const year = new Date().getFullYear();
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 24px;
+  gap: 12px 20px;
 }
 
 .site-footer-nav {
@@ -100,9 +111,45 @@ const year = new Date().getFullYear();
   color: var(--accent-dark);
 }
 
-.site-footer a:focus-visible {
+.site-footer a:focus-visible,
+.footer-scheme button:focus-visible {
   outline: 2.5px solid color-mix(in srgb, var(--accent) 65%, transparent);
   outline-offset: 2px;
+}
+
+/* Apple Developer-style Light / Dark / Auto footer segmented control */
+.footer-scheme {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.footer-scheme button {
+  min-height: 28px;
+  padding: 3px 10px;
+  border: none;
+  border-radius: var(--radius-pill, 999px);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 160ms var(--ease-apple), color 160ms var(--ease-apple), box-shadow 160ms var(--ease-apple);
+}
+
+.footer-scheme button:hover {
+  color: var(--ink);
+}
+
+.footer-scheme button[aria-pressed="true"] {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
 }
 
 .site-footer-year {
@@ -127,6 +174,10 @@ const year = new Date().getFullYear();
   .site-footer a {
     min-height: var(--touch-min, 44px);
     padding: 8px 10px;
+  }
+  .footer-scheme button {
+    min-height: 36px;
+    padding: 6px 12px;
   }
 }
 </style>

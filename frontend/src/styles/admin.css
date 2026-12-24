@@ -57,8 +57,18 @@ body:has(.admin-shell) {
   font-weight: 700;
 }
 
+.admin-shell .admin-bar .appearance-controls {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
 .admin-shell .admin-bar .theme-select { border: 0; margin: 0; padding: 0; gap: 8px; }
 .admin-bar .theme-select select { padding: 6px 10px; }
+.admin-bar .scheme-row button { min-height: 30px; padding: 4px 10px; border: none; }
 
 .admin-shell button,
 .admin-shell input,

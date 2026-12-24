@@ -1,3 +1,4 @@
+import { getApiBase } from "../lib/api-base.js";
 import { projectTarget } from "../lib/project-login.js";
 export function startPage() {
   const stops = [];
@@ -20,7 +21,7 @@ export function startPage() {
     patched = false;
   }
   try {
-    const API_BASE = "https://myblogbackend-njns.onrender.com";
+    const API_BASE = getApiBase();
     const TOKEN_KEY = "visitorAccessToken";
     // 会员套餐与价格（按需修改）。
     //  months = 月数；price = 展示价格；

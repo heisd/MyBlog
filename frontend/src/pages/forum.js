@@ -1,11 +1,12 @@
 import router from "../router.js";
+import { getApiBase } from "../lib/api-base.js";
 import { forumDrafts } from "../lib/forum-drafts.js";
 
 export function startPage() {
   const stops = [];
   let disposed = false;
   {
-    const API_BASE = "https://myblogbackend-njns.onrender.com";
+    const API_BASE = getApiBase();
     const VISITOR_KEY = "visitorAccessToken";
     const ADMIN_KEY = "adminToken";
 

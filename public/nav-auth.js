@@ -2,7 +2,12 @@
    宠物和私信放进「更多」/ 移动菜单，避免再把一条登录做成第二个按钮。 */
 (function () {
   "use strict";
-  var API_BASE = "https://myblogbackend-njns.onrender.com";
+  var API_BASE =
+    location.hostname === "localhost" ||
+    location.hostname === "127.0.0.1" ||
+    location.hostname.endsWith(".onrender.com")
+      ? ""
+      : "https://myblogbackend-njns.onrender.com";
   var VKEY = "visitorAccessToken";
   var AKEY = "adminToken";
   var UKEY = "cachedUsername";
@@ -20,8 +25,8 @@
 
   var style = document.createElement("style");
   style.textContent =
-    ".nav-av{width:26px;height:26px;border-radius:50%;object-fit:cover;border:1px solid var(--line,#e5dbcf);background:#f0ddc8;flex:none}" +
-    ".nav-dm-badge{background:#9a4516;color:#fff;border-radius:999px;font-size:.72rem;font-weight:800;padding:1px 7px;margin-left:6px}";
+    ".nav-av{width:26px;height:26px;border-radius:50%;object-fit:cover;border:1px solid var(--line,#e5dbcf);background:var(--bg,#f0ddc8);flex:none}" +
+    ".nav-dm-badge{background:var(--accent-btn,#9a4516);color:#fff;border-radius:999px;font-size:.72rem;font-weight:800;padding:1px 7px;margin-left:6px}";
   document.head.appendChild(style);
 
   function avatarNode() {

@@ -1,5 +1,6 @@
+import { getApiBase } from "./api-base.js";
+
 export const adminKey = "adminToken";
-const base = "https://myblogbackend-njns.onrender.com";
 
 export function signOut() {
   localStorage.removeItem(adminKey);
@@ -20,7 +21,7 @@ export async function adminApi(path, method = "GET", body) {
   if (body) headers["Content-Type"] = "application/json";
   let response;
   try {
-    response = await fetch(base + path, {
+    response = await fetch(getApiBase() + path, {
       method, headers, body: body ? JSON.stringify(body) : undefined, cache: "no-store",
       signal: AbortSignal.timeout(65000),
     });

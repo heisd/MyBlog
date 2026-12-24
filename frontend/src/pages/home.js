@@ -1,4 +1,5 @@
 import { readHeaderOffset } from "../lib/header-offset.js";
+import { getApiBase } from "../lib/api-base.js";
 
 export function startPage() {
   const stops = [];
@@ -117,9 +118,7 @@ export function startPage() {
     (function () {
       var cards = document.querySelectorAll("[data-project-title]");
       if (!cards.length) return;
-      var api = (location.hostname === "localhost" || location.hostname === "127.0.0.1")
-        ? location.origin
-        : "https://myblogbackend-njns.onrender.com";
+      var api = getApiBase();
       const headers = {};
       const viewer = localStorage.getItem("visitorAccessToken");
       const admin = localStorage.getItem("adminToken");

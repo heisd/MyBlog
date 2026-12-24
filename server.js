@@ -1,4 +1,5 @@
 const { allowed, registerModeration } = require("./lib/moderation");
+const { securityHeaders, compressResponse } = require("./lib/http-middleware");
 const { publicThreads, adminDiscussions, adminVisitors } = require("./lib/admin-lists");
 const { followList } = require("./lib/follow-list");
 const express = require("express");
@@ -23,6 +24,7 @@ if (typeof dns.setDefaultResultOrder === "function") {
 }
 
 const app = express();
+app.disable("x-powered-by");
 app.set("trust proxy", 1);
 const PORT = Number(process.env.PORT) || 3000;
 const VIDEO_BUCKET = process.env.SUPABASE_VIDEO_BUCKET || "project-videos";
@@ -347,6 +349,8 @@ function emailConfigured() {
   return Boolean(BREVO_API_KEY) || Boolean(RESEND_API_KEY) || Boolean(SMTP_USER && SMTP_PASS);
 }
 
+app.use(securityHeaders());
+app.use(compressResponse());
 app.use(
   cors({
     origin(origin, callback) {
@@ -359,8 +363,28 @@ app.use(
 );
 app.use(express.json({ limit: "1mb" }));
 
-app.use(express.static(DIST_DIR, { index: false, maxAge: "1h" }));
-app.use(express.static(PUBLIC_DIR, { index: false }));
+// Vite content-hashed assets are safe to cache immutably for 1 year.
+app.use(
+  "/assets",
+  express.static(path.join(DIST_DIR, "assets"), {
+    index: false,
+    maxAge: "365d",
+    immutable: true,
+  })
+);
+app.use(express.static(DIST_DIR, { index: false, maxAge: "1d" }));
+app.use(
+  express.static(PUBLIC_DIR, {
+    index: false,
+    maxAge: "1h",
+    setHeaders(res, filePath) {
+      // Unhashed widget scripts revalidate via ETag so UI updates reach users immediately.
+      if (filePath.endsWith(".js")) {
+        res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+      }
+    },
+  })
+);
 
 function formatDate(date = new Date()) {
   return new Date(date).toISOString().slice(0, 10);
@@ -4339,8 +4363,20 @@ function shapeSpaHtml(html, { math, highlight }) {
   return out;
 }
 
+let cachedSpaIndex = { mtimeMs: 0, html: "" };
+
+async function readSpaIndex() {
+  const stat = await fs.stat(SPA_INDEX);
+  if (cachedSpaIndex.html && cachedSpaIndex.mtimeMs === stat.mtimeMs) {
+    return cachedSpaIndex.html;
+  }
+  const html = await fs.readFile(SPA_INDEX, "utf8");
+  cachedSpaIndex = { mtimeMs: stat.mtimeMs, html };
+  return html;
+}
+
 async function sendSpa(req, res, seo) {
-  const raw = await fs.readFile(SPA_INDEX, "utf8");
+  const raw = await readSpaIndex();
   const html = shapeSpaHtml(raw, seo);
   res.status(seo.status || 200);
   res.set("Content-Type", "text/html; charset=utf-8");

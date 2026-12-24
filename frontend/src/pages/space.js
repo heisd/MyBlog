@@ -1,3 +1,4 @@
+import { getApiBase } from "../lib/api-base.js";
 import { likeButton, bindLikes, updateLikeButtons } from "../lib/like-button.js";
 export function startPage(onVisitor) {
   const stops = [];
@@ -20,7 +21,7 @@ export function startPage(onVisitor) {
     patched = false;
   }
   try {
-    const API_BASE = "https://myblogbackend-njns.onrender.com";
+    const API_BASE = getApiBase();
     const VISITOR_KEY = "visitorAccessToken";
     const ADMIN_KEY = "adminToken";
 
