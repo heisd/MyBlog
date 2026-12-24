@@ -158,7 +158,7 @@ MyBlog/
 
 项目列表、详情、源码和预览票据均需登录，草稿仅管理员可见。未登录访问项目时进入 `/welcome`，登录或注册成功后返回目标项目。
 
-未登录访问首页会进入登录／注册页，验证成功后回到首页。已有账号继续使用邮箱和密码登录。
+首页 `/` 对访客公开展示，点击具体项目或归档页会进入登录／注册页，验证成功后自动返回目标项目。已有账号继续使用邮箱和密码登录。
 
 新用户先完成发信验证，输入收到的 6 位验证码、用户名和密码。已有的空密码记录可通过同一邮箱认领，保留原会员期限。需配置可向外部邮箱发信的 Brevo、Resend 或 SMTP 服务。
 
@@ -435,9 +435,12 @@ http://localhost:3000
 
 ## 部署说明
 
-站点只部署在 Render。页面 HTML 来自 `frontend/dist/index.html`，这个目录被 gitignore，必须在部署时构建出来。
+项目同时支持以下两种部署方式，推送到 `lqy` 分支即可自动构建：
 
-`npm install` 的 `postinstall` 会安装前端依赖并执行 Vite 构建。`NODE_ENV=production` 时也会带上 Vite（`npm install --include=dev`，并暂时把这次安装的 `NODE_ENV` 设为 `development`）。启动命令如果是 `node server.js` 或 `npm start`，进程在监听端口之前还会再检查一次：没有 `frontend/dist/index.html` 就现场构建，构建失败则直接退出，而不是把每个页面都报成 500。
+- **Render（后端 API + 全栈托管）**：使用仓库根 [Dockerfile](Dockerfile) 或 `npm install` + `node server.js` 构建 `frontend/dist` 并由 Express 同时提供 `/api` 与前端页面。
+- **Vercel（前端全球 CDN 托管）**：根目录的 [vercel.json](vercel.json) 会运行 `node scripts/build-vercel.js`（编译 `frontend/dist` 并合并 `public/` 静态文件），配置全站 SPA 路由重写、强缓存与安全响应头；页面在 `*.vercel.app` 上自动请求 Render 后端 API（支持 `VITE_API_BASE` 环境变量覆盖）。
+
+`frontend/dist` 被 gitignore，必须在部署时构建出来。`npm install` 的 `postinstall` 会安装前端依赖并执行 Vite 构建。`NODE_ENV=production` 时也会带上 Vite（`npm install --include=dev`，并暂时把这次安装的 `NODE_ENV` 设为 `development`）。启动命令如果是 `node server.js` 或 `npm start`，进程在监听端口之前还会再检查一次：没有 `frontend/dist/index.html` 就现场构建，构建失败则直接退出，而不是把每个页面都报成 500。
 
 不要使用 `npm install --ignore-scripts`，除非接着手动执行 `npm run build`。
 

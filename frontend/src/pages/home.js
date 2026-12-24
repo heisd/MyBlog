@@ -119,9 +119,10 @@ export function startPage() {
       var cards = document.querySelectorAll("[data-project-title]");
       if (!cards.length) return;
       var api = getApiBase();
-      const headers = {};
       const viewer = localStorage.getItem("visitorAccessToken");
       const admin = localStorage.getItem("adminToken");
+      if (!viewer && !admin) return;
+      const headers = {};
       if (viewer) headers["X-Access-Token"] = viewer;
       if (admin) headers.Authorization = "Bearer " + admin;
       fetch(api + "/api/projects", { headers })

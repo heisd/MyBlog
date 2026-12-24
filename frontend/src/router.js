@@ -2,7 +2,7 @@ import { createRouter, createWebHistory } from "vue-router";
 import { getApiBase } from "./lib/api-base.js";
 
 const routes = [
-  { path: "/", component: () => import("./pages/HomeView.vue"), meta: { requiresLogin: true, authNav: true, assistant: true, title: "Heisd.Stark | 个人博客" } },
+  { path: "/", component: () => import("./pages/HomeView.vue"), meta: { authNav: true, assistant: true, title: "Heisd.Stark | 个人博客" } },
   { path: "/projects", component: () => import("./pages/ProjectsView.vue"), meta: { requiresLogin: true, authNav: true, assistant: true, title: "项目归档 | Heisd.Stark" } },
   { path: "/project/:id", component: () => import("./pages/ProjectDetailView.vue"), meta: { requiresLogin: true, authNav: true, assistant: true, title: "项目详情 | Heisd.Stark" } },
   { path: "/about", component: () => import("./pages/AboutView.vue"), meta: { authNav: true, assistant: true, title: "关于 | Heisd.Stark" } },
