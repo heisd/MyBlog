@@ -1,24 +1,228 @@
+/* ==========================================================================
+   Apple Human Interface Guidelines (HIG) Layout & Surface Foundation
+   - Unified layout guides, 4pt/8pt spacing scale, and safe-area insets
+   - Liquid Glass translucent surfaces & layered hairline elevation
+   - Dynamic Type resilience & 44px minimum interactive touch targets
+   - Full theme derivation across warm (default), ocean, pine, violet, pink
+   ========================================================================== */
+
 /* The page CSS targets body directly. #app must not become an extra box,
-   or the homepage scroll shell and the editor viewport shift. */
+   or the sticky header/footer flex shell and editor viewport shift. */
 #app {
   display: contents;
 }
 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 :root {
-  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  /* Typography */
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", sans-serif;
   --serif: Georgia, "Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", serif;
+  --mono: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, monospace;
   --font-body: Georgia, "Noto Serif SC Variable", var(--serif);
   --body-weight: 420;
-  --body-spacing: .015em;
+  --body-spacing: 0.012em;
   --font-heading: var(--font-body);
   --heading-weight: 700;
-  --heading-spacing: .025em;
-  --accent-dark: #8e4317;
+  --heading-spacing: -0.015em;
+
+  /* Default Warm Theme Palette */
+  --bg: #f4f0e8;
+  --bg-top: #faf7f2;
+  --card: #fffdf9;
+  --ink: #1d1c1a;
+  --muted: #635c55;
+  --accent: #c86428;
+  --accent-dark: #8c4115;
   --accent-btn: #9a4516;
+  --danger: #b91c1c;
+  --success: #286634;
+
+  /* Apple HIG Layout Guides & Spacing Scale (4pt / 8pt grid) */
+  --page-max: 1120px;
+  --narrow-max: 980px;
+  --reading-max: 880px;
+  --prose-max: 66ch;
+  --gutter: clamp(16px, 3.6vw, 32px);
+  --section-py: clamp(48px, 7.5vw, 88px);
+  --touch-min: 44px;
+
+  /* Continuous Corner Radius Scale */
+  --radius-xl: 24px;
+  --radius-lg: 20px;
+  --radius-md: 14px;
+  --radius-sm: 10px;
+  --radius-pill: 999px;
+
+  /* Apple Motion Curve */
+  --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Derived Surface, Hairline & Liquid Glass Tokens */
+  --line: color-mix(in srgb, var(--ink) 11%, transparent);
+  --line-strong: color-mix(in srgb, var(--ink) 18%, transparent);
+  --paper: color-mix(in srgb, var(--card) 90%, transparent);
+  --header-bg: color-mix(in srgb, var(--card) 74%, var(--bg));
+  --glass-bg: color-mix(in srgb, var(--card) 72%, transparent);
+  --glass-bg-scrolled: color-mix(in srgb, var(--card) 88%, transparent);
+  --glass-popover: color-mix(in srgb, var(--card) 95%, transparent);
+  --glass-tint: color-mix(in srgb, var(--accent) 10%, transparent);
+  --glass-tint-hover: color-mix(in srgb, var(--accent) 15%, transparent);
+  --glass-highlight: inset 0 1px 0 color-mix(in srgb, #ffffff 80%, transparent);
+  --glass-blur: blur(22px) saturate(180%);
+
+  /* Layered Ambient Elevation */
+  --shadow-sm:
+    0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent),
+    0 4px 12px color-mix(in srgb, var(--ink) 4%, transparent);
+  --shadow:
+    0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent),
+    0 14px 36px -10px color-mix(in srgb, var(--ink) 9%, transparent);
+  --shadow-lg:
+    0 2px 8px color-mix(in srgb, var(--ink) 6%, transparent),
+    0 24px 54px -14px color-mix(in srgb, var(--ink) 15%, transparent);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+:root[data-theme="ocean"] {
+  --font-body: "Noto Sans SC Variable", var(--sans);
+  --body-weight: 400;
+  --body-spacing: 0;
+  --font-heading: "SF Pro Display", "Avenir Next", var(--font-body);
+  --heading-spacing: -0.02em;
+  --bg: #e1eef8;
+  --bg-top: #f3f9fd;
+  --card: #f9fcff;
+  --ink: #142a3d;
+  --muted: #475f74;
+  --accent: #1974aa;
+  --accent-dark: #104a76;
+  --accent-btn: #155f92;
+  --line: color-mix(in srgb, #142a3d 12%, transparent);
+}
+
+:root[data-theme="pine"] {
+  --font-body: "LXGW WenKai", "Kaiti SC", KaiTi, var(--serif);
+  --body-weight: 400;
+  --body-spacing: 0.03em;
+  --font-heading: Optima, var(--font-body);
+  --heading-weight: 600;
+  --heading-spacing: 0.015em;
+  --bg: #e1efe7;
+  --bg-top: #f3faf6;
+  --card: #fafffc;
+  --ink: #16362b;
+  --muted: #466358;
+  --accent: #208160;
+  --accent-dark: #115139;
+  --accent-btn: #15694d;
+  --line: color-mix(in srgb, #16362b 12%, transparent);
+}
+
+:root[data-theme="violet"] {
+  --font-body: "Palatino Linotype", Palatino, "Noto Serif SC Variable", var(--serif);
+  --body-weight: 480;
+  --body-spacing: 0.035em;
+  --font-heading: var(--font-body);
+  --heading-spacing: 0.01em;
+  --bg: #eee7fa;
+  --bg-top: #f8f5fe;
+  --card: #fdfbff;
+  --ink: #2f2243;
+  --muted: #615273;
+  --accent: #7c4eab;
+  --accent-dark: #532d7a;
+  --accent-btn: #694094;
+  --line: color-mix(in srgb, #2f2243 12%, transparent);
+}
+
+:root[data-theme="pink"] {
+  --font-body: "Noto Sans SC Variable", ui-rounded, var(--sans);
+  --body-weight: 480;
+  --body-spacing: 0.02em;
+  --font-heading: "SF Pro Rounded", "Arial Rounded MT Bold", var(--font-body);
+  --heading-spacing: -0.01em;
+  --heading-weight: 700;
+  --bg: #fae5ee;
+  --bg-top: #fef4f8;
+  --card: #fffafc;
+  --ink: #402131;
+  --muted: #744d61;
+  --accent: #c33577;
+  --accent-dark: #86204d;
+  --accent-btn: #a62660;
+  --line: color-mix(in srgb, #402131 12%, transparent);
+}
+
+:root[data-theme] {
+  --header-bg: color-mix(in srgb, var(--card) 74%, var(--bg));
+  --paper: color-mix(in srgb, var(--card) 90%, transparent);
+  --glass-bg: color-mix(in srgb, var(--card) 72%, transparent);
+  --glass-bg-scrolled: color-mix(in srgb, var(--card) 88%, transparent);
+  --glass-popover: color-mix(in srgb, var(--card) 95%, transparent);
+  --shadow:
+    0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent),
+    0 14px 36px -10px color-mix(in srgb, var(--ink) 9%, transparent);
 }
 
 html {
-  scroll-padding-top: calc(var(--site-header-h, 72px) + 12px);
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--site-header-h, 72px) + 16px);
+  -webkit-text-size-adjust: 100%;
+}
+
+html:lang(zh) {
+  line-break: strict;
+}
+
+body {
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Unified full-bleed canvas for all site pages: extends seamlessly beneath
+   the translucent Liquid Glass header and footer. */
+body:has(.site-header) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  font-family: var(--font-body);
+  font-weight: var(--body-weight);
+  letter-spacing: var(--body-spacing);
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse 68% 42% at 10% -4%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 62%),
+    radial-gradient(ellipse 52% 38% at 94% 102%, color-mix(in srgb, var(--accent-dark) 7%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--bg-top, var(--card)) 0%, var(--bg) 100%);
+  background-attachment: fixed;
+}
+
+/* Skip to main content link for keyboard & assistive navigation */
+.skip-link {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  transform: translateY(-150%);
+  transition: transform 200ms var(--ease-apple);
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
 
 h1,
@@ -27,19 +231,12 @@ h3,
 .toolbar,
 .filters,
 .search-row {
-  scroll-margin-top: calc(var(--site-header-h, 72px) + 12px);
+  scroll-margin-top: calc(var(--site-header-h, 72px) + 16px);
 }
 
-html:lang(zh) {
-  line-break: strict;
-}
-
-body:has(.site-header) {
-  font-weight: var(--body-weight);
-  letter-spacing: var(--body-spacing);
-}
-
-.site-header, .site-footer, main :where(button, input, select, textarea) {
+.site-header,
+.site-footer,
+main :where(button, input, select, textarea) {
   font-family: var(--font-body);
   letter-spacing: var(--body-spacing);
 }
@@ -60,7 +257,8 @@ main :is(h1, h2, h3, .pname) {
   font-family: var(--font-heading);
 }
 
-main :is(p, li, blockquote), .site-footer-tag {
+main :is(p, li, blockquote),
+.site-footer-tag {
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }
@@ -70,11 +268,14 @@ main .phrase {
   max-width: 100%;
 }
 
-main .button, .site-header a, .site-footer a {
+main .button,
+.site-header a,
+.site-footer a {
   text-wrap: balance;
 }
 
-/* White label type needs a darker fill than #cc6a2d (~3.7:1). #9a4516 is ~6.5:1. */
+/* Shared Apple-style Button Primitives
+   Clean solid fill / translucent secondary, calm spring feedback, no flash sweeps. */
 .button-primary,
 a.button-primary,
 button.button-primary {
@@ -82,98 +283,94 @@ button.button-primary {
   background-image: none !important;
   animation: none !important;
   color: #fff !important;
+  border: 1px solid transparent;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 2px 8px color-mix(in srgb, var(--accent-dark) 22%, transparent);
 }
 
-.button-primary:hover,
-.button-primary:focus-visible,
+.button-primary::after,
+a.button-primary::after,
+button.button-primary::after {
+  display: none !important;
+}
+
+.button-primary:not(:disabled):hover,
+.button-primary:not(:disabled):focus-visible,
 a.button-primary:hover,
-button.button-primary:hover {
+button.button-primary:not(:disabled):hover {
   background-color: var(--accent-dark) !important;
   filter: none !important;
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 8px 20px -4px color-mix(in srgb, var(--accent-dark) 30%, transparent);
 }
 
-:root[data-theme="ocean"] {
-  --font-body: "Noto Sans SC Variable", var(--sans);
-  --body-weight: 400;
-  --body-spacing: 0;
-  --font-heading: "Avenir Next", var(--font-body);
-  --heading-spacing: 0;
-  --bg: #deedf8;
-  --ink: #162d40;
-  --muted: #475f74;
-  --accent: #1974aa;
-  --accent-dark: #104a76;
-  --accent-btn: #155f92;
-  --line: #c1d6e6;
+.button-primary:not(:disabled):active,
+a.button-primary:active,
+button.button-primary:not(:disabled):active {
+  transform: scale(0.98);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--accent-dark) 18%, transparent);
 }
 
-:root[data-theme="pine"] {
-  --font-body: "LXGW WenKai", "Kaiti SC", KaiTi, var(--serif);
-  --body-weight: 400;
-  --body-spacing: .04em;
-  --font-heading: Optima, var(--font-body);
-  --heading-weight: 600;
-  --heading-spacing: .045em;
-  --bg: #dfefe6;
-  --ink: #17382d;
-  --muted: #48665a;
-  --accent: #208160;
-  --accent-dark: #115139;
-  --accent-btn: #15694d;
-  --line: #bfdace;
+.button-secondary,
+a.button-secondary,
+button.button-secondary {
+  background: var(--glass-popover);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  box-shadow: var(--glass-highlight), var(--shadow-sm);
 }
 
-:root[data-theme="violet"] {
-  --font-body: "Palatino Linotype", Palatino, "Noto Serif SC Variable", var(--serif);
-  --body-weight: 530;
-  --body-spacing: .055em;
-  --font-heading: var(--font-body);
-  --heading-spacing: .065em;
-  --bg: #eee5fa;
-  --ink: #322446;
-  --muted: #655575;
-  --accent: #8051ad;
-  --accent-dark: #532d7a;
-  --accent-btn: #694094;
-  --line: #daccea;
+.button-secondary:not(:disabled):hover,
+a.button-secondary:hover,
+button.button-secondary:not(:disabled):hover {
+  border-color: var(--line-strong);
+  background: var(--card);
+  transform: translateY(-1px);
 }
 
-:root[data-theme="pink"] {
-  --font-body: "Noto Sans SC Variable", ui-rounded, var(--sans);
-  --body-weight: 530;
-  --body-spacing: .035em;
-  --font-heading: "Arial Rounded MT Bold", var(--font-body);
-  --heading-spacing: .035em;
-  --heading-weight: 800;
-  --bg: #fbe3ed;
-  --ink: #442434;
-  --muted: #785064;
-  --accent: #c33577;
-  --accent-dark: #86204d;
-  --accent-btn: #a62660;
-  --line: #edc5d7;
+.button-secondary:not(:disabled):active,
+a.button-secondary:active,
+button.button-secondary:not(:disabled):active {
+  transform: scale(0.98);
 }
 
-:root[data-theme] {
-  --header-bg: color-mix(in srgb, var(--bg) 65%, white);
-  --card: color-mix(in srgb, var(--bg) 18%, white);
-  --paper: color-mix(in srgb, var(--card) 92%, transparent);
-  --shadow: 0 22px 50px color-mix(in srgb, var(--ink) 8%, transparent);
-}
-
-:root[data-theme] body {
-  background:
-    radial-gradient(circle at top left, color-mix(in srgb, var(--accent) 14%, transparent), transparent 30%),
-    linear-gradient(var(--card), var(--bg));
-}
-
-/* Keep the shared footer at the bottom when a list is short or signed out. */
+/* Keep the shared footer anchored at the bottom on short pages and apply
+   consistent safe-area horizontal layout guides. */
 body:has(.interior-page) {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
 }
-.wrap.interior-page { flex: 1 0 auto; width: 100%; }
+
+.wrap.interior-page {
+  flex: 1 0 auto;
+  width: 100%;
+  padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
+}
+
 @media (max-width: 640px) {
-  .wrap.interior-page { padding: 24px 16px 60px; }
+  .wrap.interior-page {
+    padding-top: 24px;
+    padding-bottom: 56px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .button-primary,
+  .button-secondary,
+  .skip-link {
+    transition: none !important;
+  }
+  .button-primary:hover,
+  .button-secondary:hover,
+  .button-primary:active,
+  .button-secondary:active {
+    transform: none !important;
+  }
 }

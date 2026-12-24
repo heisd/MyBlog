@@ -4,7 +4,7 @@ import { theme, themes, selectTheme } from "../lib/theme.js";
 
 <template>
   <label class="theme-select">
-    主题
+    <span>外观主题</span>
     <select :value="theme" @change="selectTheme($event.target.value)">
       <option v-for="item in themes" :key="item.id" :value="item.id">{{ item.label }}</option>
     </select>
@@ -16,20 +16,47 @@ import { theme, themes, selectTheme } from "../lib/theme.js";
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 4px;
-  padding: 10px 10px 4px;
+  gap: 12px;
+  margin-top: 6px;
+  padding: 10px 12px 6px;
   border-top: 1px solid var(--line);
   color: var(--muted);
-  font-weight: 700;
+  font-size: 0.88rem;
+  font-weight: 600;
 }
+
 .theme-select select {
   width: auto;
-  padding: 6px 8px;
+  min-height: 34px;
+  padding: 4px 10px;
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--card, white);
-  color: var(--accent-dark);
+  border-radius: var(--radius-sm, 10px);
+  background: var(--card, #fff);
+  color: var(--ink);
   font: inherit;
+  font-weight: 600;
   cursor: pointer;
+  transition: border-color 160ms var(--ease-apple), box-shadow 160ms var(--ease-apple);
+}
+
+.theme-select select:hover {
+  border-color: var(--line-strong);
+}
+
+.theme-select select:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+
+@media (max-width: 860px) {
+  .theme-select {
+    min-height: var(--touch-min, 44px);
+    padding: 8px 12px 4px;
+  }
+  .theme-select select {
+    min-height: var(--touch-min, 44px);
+    padding: 8px 14px;
+  }
 }
 </style>

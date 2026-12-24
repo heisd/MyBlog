@@ -18,7 +18,7 @@ import SiteFooter from "../components/SiteFooter.vue";
       </div>
       <div class="panel">
         <h2>我关注的方向</h2>
-        <ul>
+        <ul class="focus-list">
           <li>机器人控制与 ROS / Micro-ROS</li>
           <li>计算机视觉与智能交互</li>
           <li>嵌入式系统与软硬件协同</li>
@@ -26,88 +26,126 @@ import SiteFooter from "../components/SiteFooter.vue";
         </ul>
       </div>
     </div>
-    <p class="about-more"><a class="button button-primary" href="/projects">浏览项目</a></p>
+    <div class="about-more">
+      <a class="button button-primary" href="/projects">浏览项目</a>
+      <a class="button button-secondary" href="/contact">联系我</a>
+    </div>
   </main>
   <SiteFooter />
 </template>
 
-<style>
-:root {
-  --bg: #f4efe7;
-  --paper: rgba(255, 253, 247, 0.9);
-  --ink: #1f1f1f;
-  --muted: #6b625b;
-  --accent: #cc6a2d;
-  --accent-dark: #8e4317;
-  --line: #e5dbcf;
-  --shadow: 0 22px 50px rgba(68, 48, 30, 0.08);
-}
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  font-family: var(--font-body);
-  color: var(--ink);
-  background:
-    radial-gradient(circle at top left, rgba(204,106,45,0.14), transparent 22%),
-    radial-gradient(circle at bottom right, rgba(142,67,23,0.08), transparent 24%),
-    linear-gradient(180deg, #f8f4ed 0%, var(--bg) 100%);
-}
+<style scoped>
 .about-page {
-  flex: 1;
-  width: min(1160px, calc(100% - 48px));
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: var(--page-max, 1120px);
   margin: 0 auto;
-  padding: 56px 0 72px;
+  padding:
+    clamp(36px, 6vw, 64px)
+    max(var(--gutter, 24px), env(safe-area-inset-right))
+    clamp(56px, 7vw, 88px)
+    max(var(--gutter, 24px), env(safe-area-inset-left));
 }
-.section-head { display: grid; gap: 12px; margin-bottom: 28px; }
+
+.section-head {
+  display: grid;
+  gap: 12px;
+  margin-bottom: clamp(28px, 4vw, 40px);
+}
+
 .section-kicker {
   color: var(--accent-dark);
   text-transform: uppercase;
-  letter-spacing: 0.16em;
-  font-size: 12px;
+  letter-spacing: 0.18em;
+  font-size: 0.76rem;
   font-weight: 700;
 }
+
 h1 {
   margin: 0;
-  font-size: clamp(2rem, 4vw, 3.2rem);
-  line-height: 1.12;
-  text-wrap: balance;
+  font-size: clamp(2.1rem, 4.4vw, 3.2rem);
+  line-height: 1.14;
 }
-.section-desc { margin: 0; color: var(--muted); line-height: 1.85; max-width: 68ch; }
+
+.section-desc {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.85;
+  max-width: var(--prose-max, 66ch);
+  font-size: 1.04rem;
+}
+
 .two-col {
   display: grid;
-  grid-template-columns: 1fr 0.95fr;
-  gap: 24px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: 20px;
+  align-items: stretch;
 }
+
 .panel {
   background: var(--paper);
-  border: 1px solid rgba(229, 219, 207, 0.96);
-  border-radius: 26px;
-  box-shadow: var(--shadow);
-  padding: 26px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl, 24px);
+  box-shadow: var(--glass-highlight), var(--shadow);
+  padding: clamp(24px, 3vw, 32px);
 }
-.panel p, .panel li { color: var(--muted); line-height: 1.85; }
-.panel h2 { margin: 0 0 12px; font-size: 1.25rem; text-wrap: balance; }
-.about-more { margin: 28px 0 0; }
+
+.panel > p:first-child { margin-top: 0; }
+.panel > p:last-child { margin-bottom: 0; }
+
+.panel p {
+  color: var(--muted);
+  line-height: 1.88;
+}
+
+.panel h2 {
+  margin: 0 0 14px;
+  font-size: 1.24rem;
+}
+
+.focus-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+}
+
+.focus-list li {
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.focus-list li:first-child { border-top: none; padding-top: 0; }
+.focus-list li:last-child { padding-bottom: 0; }
+
+.about-more {
+  margin-top: 32px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 14px 22px;
-  border-radius: 999px;
+  min-height: var(--touch-min, 44px);
+  padding: 12px 24px;
+  border-radius: var(--radius-pill, 999px);
   text-decoration: none;
   font-weight: 700;
+  transition: transform 180ms var(--ease-apple), box-shadow 180ms var(--ease-apple), background-color 180ms var(--ease-apple);
 }
-.button-primary { background: #9a4516; color: #fff; }
+
 .button:focus-visible {
-  outline: 3px solid rgba(204, 106, 45, 0.45);
+  outline: 2.5px solid color-mix(in srgb, var(--accent) 65%, transparent);
   outline-offset: 3px;
 }
-@media (max-width: 800px) {
-  .two-col { grid-template-columns: 1fr; }
-  .about-page { width: min(1160px, calc(100% - 32px)); padding-top: 36px; }
+
+@media (max-width: 820px) {
+  .two-col { grid-template-columns: minmax(0, 1fr); }
 }
 </style>

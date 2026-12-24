@@ -1,3 +1,5 @@
+import { readHeaderOffset } from "../lib/header-offset.js";
+
 export function startPage() {
   const stops = [];
   const docAdd = Document.prototype.addEventListener;
@@ -19,34 +21,17 @@ export function startPage() {
     patched = false;
   }
   try {
-    (function () {
-      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      document.addEventListener("click", function (event) {
-        const target = event.target.closest(".button, button");
-        if (!target) return;
-        const rect = target.getBoundingClientRect();
-        const size = Math.max(rect.width, rect.height);
-        const ripple = document.createElement("span");
-        ripple.className = "ripple";
-        ripple.style.width = ripple.style.height = `${size}px`;
-        ripple.style.left = `${event.clientX - rect.left - size / 2}px`;
-        ripple.style.top = `${event.clientY - rect.top - size / 2}px`;
-        target.appendChild(ripple);
-        ripple.addEventListener("animationend", function () { ripple.remove(); });
-      });
-    })();
-
     // 钢铁侠模型：鼠标在 hero 区域移动时做 3D 视差倾斜，离开复位（尊重 reduced-motion）。
     (function () {
       if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       var tilt = document.getElementById("im-tilt");
-      var hero = document.querySelector(".hero");
+      var hero = document.querySelector(".home-page .hero");
       if (!tilt || !hero) return;
       hero.addEventListener("pointermove", function (event) {
         var rect = hero.getBoundingClientRect();
         var px = (event.clientX - rect.left) / rect.width - 0.5;
         var py = (event.clientY - rect.top) / rect.height - 0.5;
-        tilt.style.transform = "rotateY(" + (px * 18).toFixed(2) + "deg) rotateX(" + (-py * 12).toFixed(2) + "deg)";
+        tilt.style.transform = "rotateY(" + (px * 16).toFixed(2) + "deg) rotateX(" + (-py * 10).toFixed(2) + "deg)";
       });
       hero.addEventListener("pointerleave", function () {
         tilt.style.transform = "rotateY(0deg) rotateX(0deg)";
@@ -100,21 +85,20 @@ export function startPage() {
       });
     })();
 
-    // 页头在滚动区域外面，锚点要滚内部容器，避免标题被挡在视口外。
+    // 页面内锚点跳转：预留 Liquid Glass 顶栏安全高度。
     (function () {
-      var scroller = document.querySelector(".page-scroll");
-      if (!scroller) return;
       var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       function scrollToId(id) {
         var behavior = reduce ? "auto" : "smooth";
         if (!id || id === "top") {
-          scroller.scrollTo({ top: 0, behavior: behavior });
+          window.scrollTo({ top: 0, behavior: behavior });
           return;
         }
         var el = document.getElementById(id);
         if (!el) return;
-        var top = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - 12;
-        scroller.scrollTo({ top: Math.max(0, top), behavior: behavior });
+        var offset = readHeaderOffset() + 16;
+        var top = el.getBoundingClientRect().top + window.scrollY - offset;
+        window.scrollTo({ top: Math.max(0, top), behavior: behavior });
       }
       document.addEventListener("click", function (event) {
         var link = event.target.closest("a[href^='#']");
@@ -126,12 +110,6 @@ export function startPage() {
         scrollToId(id);
         history.pushState(null, "", "#" + id);
       });
-      var header = document.querySelector(".topbar");
-      if (header) {
-        header.addEventListener("wheel", function (event) {
-          scroller.scrollTop += event.deltaY;
-        }, { passive: true });
-      }
       if (location.hash.length > 1) scrollToId(decodeURIComponent(location.hash.slice(1)));
     })();
 

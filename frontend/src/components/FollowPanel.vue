@@ -127,11 +127,12 @@ defineExpose({ init });
 <style scoped>
 .connections { margin-top: 20px; border-top: 1px solid var(--line); scroll-margin-top: 96px; font-size: .92rem; }
 .connections-tabs, .connections button, .person, .person-actions, .pager, li { display: flex; align-items: center; gap: 10px; }
-.connections-tabs { gap: clamp(12px, 4vw, 36px); padding-top: 10px; }
+.connections-tabs { gap: clamp(12px, 4vw, 32px); padding-top: 8px; }
 .connections button, .connections a { color: var(--accent-dark); font: inherit; font-weight: 600; text-decoration: none; }
-.connections button { cursor: pointer; border: none; background: transparent; padding: 8px 0; gap: 5px; }
+.connections button { cursor: pointer; border: none; background: transparent; min-height: 40px; padding: 8px 4px; gap: 6px; border-radius: var(--radius-sm, 10px); transition: color 160ms var(--ease-apple), background-color 160ms var(--ease-apple); }
 .connections button:disabled { opacity: .6; cursor: wait; }
-.connections-tabs b { font-variant-numeric: tabular-nums; padding: 1px 7px; background: color-mix(in srgb, var(--accent) 11%, var(--card)); border-radius: 12px; }
+.connections-tabs b { font-variant-numeric: tabular-nums; padding: 2px 8px; background: var(--glass-tint); border-radius: var(--radius-pill, 999px); }
+.connections-tabs svg { transition: transform 200ms var(--ease-apple); }
 button[aria-expanded=true] svg { transform: rotate(180deg); }
 button[aria-expanded=true] b, .connections .primary { background: var(--accent-btn); color: white; }
 .connections ul { list-style: none; padding: 0; margin: 8px 0 0; }
@@ -139,7 +140,7 @@ li { justify-content: space-between; border-top: 1px solid var(--line); padding:
 li:last-child { padding-bottom: 0; }
 .person, .identity { min-width: 0; overflow-wrap: anywhere; }
 .person img, .initial { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; flex: none; }
-.initial { display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 14%, var(--card)); font-size: 1.1rem; }
+.initial { display: grid; place-items: center; background: var(--glass-tint); font-size: 1.1rem; }
 .person strong { color: var(--ink); font-size: 1rem; }
 .connections a:hover, .person:hover strong { text-decoration: underline; }
 .identity small { display: inline-block; margin-left: 8px; font-weight: 500; }
@@ -147,8 +148,8 @@ li:last-child { padding-bottom: 0; }
 .bio, .connections p, .pager { color: var(--muted); font-size: .86rem; font-weight: 400; }
 .connections p { margin: 14px 0 0; }
 .connections p button { display: inline; }
-.person-actions { flex: none; font-size: .86rem; gap: 16px; }
-.person-actions button { border: 1px solid var(--line); border-radius: 24px; padding: 8px 14px; background: var(--card); }
+.person-actions { flex: none; font-size: .86rem; gap: 12px; }
+.person-actions button { border: 1px solid var(--line); border-radius: var(--radius-pill, 999px); min-height: 36px; padding: 6px 14px; background: var(--card); }
 .person-actions button:hover { border-color: var(--accent); }
 .pager { justify-content: center; margin-top: 12px; gap: 18px; }
 @media (max-width: 520px) {

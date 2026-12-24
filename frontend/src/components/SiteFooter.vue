@@ -5,13 +5,19 @@ const year = new Date().getFullYear();
 <template>
   <footer class="site-footer">
     <div class="site-footer-inner">
-      <p class="site-footer-tag">Heisd.Stark 的个人站点，记录机器人与人工智能方面的项目与学习。</p>
-      <nav class="site-footer-nav" aria-label="页脚">
-        <a href="/">首页</a>
-        <a href="/projects">项目</a>
-        <a href="/contact">联系</a>
-      </nav>
-      <p class="site-footer-year">© {{ year }}</p>
+      <div class="site-footer-brand">
+        <span class="site-footer-name">Heisd.Stark</span>
+        <p class="site-footer-tag">记录机器人控制、计算机视觉与人工智能方向的实践与思考。</p>
+      </div>
+      <div class="site-footer-end">
+        <nav class="site-footer-nav" aria-label="页脚">
+          <a href="/">首页</a>
+          <a href="/projects">项目</a>
+          <a href="/about">关于</a>
+          <a href="/contact">联系</a>
+        </nav>
+        <p class="site-footer-year">© {{ year }} Heisd.Stark</p>
+      </div>
     </div>
   </footer>
 </template>
@@ -19,43 +25,108 @@ const year = new Date().getFullYear();
 <style>
 .site-footer {
   flex: none;
-  border-top: 1px solid var(--line, #e5dbcf);
-  background: var(--header-bg, #f7f3ec);
-  color: var(--muted, #6b625b);
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+  background: var(--glass-bg);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  color: var(--muted);
   font-family: var(--font-body);
-  font-size: 0.92rem;
+  font-size: 0.88rem;
 }
+
 .site-footer-inner {
-  max-width: 1160px;
+  max-width: var(--page-max, 1120px);
   margin: 0 auto;
-  padding: 18px clamp(24px, 7vw, 80px) max(20px, env(safe-area-inset-bottom));
+  padding:
+    28px
+    max(var(--gutter, 24px), env(safe-area-inset-right))
+    max(28px, calc(env(safe-area-inset-bottom) + 16px))
+    max(var(--gutter, 24px), env(safe-area-inset-left));
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 22px;
+  gap: 16px 32px;
   align-items: center;
   justify-content: space-between;
 }
+
+.site-footer-brand {
+  display: grid;
+  gap: 4px;
+}
+
+.site-footer-name {
+  font-family: var(--font-heading);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
 .site-footer-tag,
 .site-footer-year {
   margin: 0;
   line-height: 1.6;
 }
+
+.site-footer-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+}
+
 .site-footer-nav {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 4px;
 }
+
 .site-footer a {
-  color: var(--accent-dark, #8e4317);
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill, 999px);
+  color: var(--ink);
+  font-weight: 600;
   text-decoration: none;
+  transition: background-color 160ms var(--ease-apple), color 160ms var(--ease-apple);
 }
-.site-footer a:hover { text-decoration: underline; }
+
+.site-footer a:hover {
+  background: var(--glass-tint);
+  color: var(--accent-dark);
+}
+
 .site-footer a:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 3px;
+  outline: 2.5px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  outline-offset: 2px;
 }
+
+.site-footer-year {
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.82;
+}
+
 @media (max-width: 760px) {
-  .site-footer-inner { justify-content: center; text-align: center; padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
-  .site-footer-tag { width: 100%; text-wrap: balance; }
+  .site-footer-inner {
+    flex-direction: column;
+    align-items: flex-start;
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+    gap: 14px;
+  }
+  .site-footer-end {
+    width: 100%;
+    justify-content: space-between;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .site-footer a {
+    min-height: var(--touch-min, 44px);
+    padding: 8px 10px;
+  }
 }
 </style>

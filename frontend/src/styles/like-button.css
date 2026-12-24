@@ -5,36 +5,91 @@
   gap: 6px;
   max-width: 100%;
 }
+
 .like-action {
   display: inline-flex;
   gap: 6px;
   align-items: center;
   justify-content: center;
-  min-height: 38px;
-  padding: 6px 13px;
+  min-height: 40px;
+  padding: 6px 14px;
   border: 1px solid var(--line);
-  border-radius: 999px;
-  font: 600 .88rem/1.4 var(--font-body);
+  border-radius: var(--radius-pill, 999px);
+  font: 600 0.88rem/1.4 var(--font-body);
+  font-variant-numeric: tabular-nums;
   background: var(--card);
   color: var(--accent-dark);
   cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition:
+    border-color 160ms var(--ease-apple),
+    background-color 160ms var(--ease-apple),
+    transform 160ms var(--ease-apple);
 }
-.like-action svg { fill: none; }
-.like-action:hover { border-color: var(--accent); }
-.like-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.like-action:disabled { opacity: .65; cursor: wait; }
+
+.like-action svg {
+  fill: none;
+}
+
+.like-action:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--glass-tint);
+}
+
+.like-action:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.like-action:focus-visible {
+  outline: 2.5px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  outline-offset: 2px;
+}
+
+.like-action:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
 .like-action[aria-pressed="true"] {
   background: var(--accent-btn);
   border-color: var(--accent-btn);
-  color: white;
+  color: #fff;
 }
-.like-action[aria-pressed="true"] svg { fill: currentColor; }
-.like-feedback { font-size: .84rem; color: var(--muted); }
-.like-feedback:empty { display: none; }
-.like-feedback a { color: var(--accent-dark); }
-.card-actions .like-control { margin-left: auto; }
-.project-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+.like-action[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+
+.like-feedback {
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.like-feedback:empty {
+  display: none;
+}
+
+.like-feedback a {
+  color: var(--accent-dark);
+}
+
+.card-actions .like-control {
+  margin-left: auto;
+}
+
+.project-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .like-action[aria-pressed="true"]:focus svg { animation: heart-beat .34s ease; }
-  @keyframes heart-beat { 50% { transform: scale(1.32); } }
+  .like-action[aria-pressed="true"]:focus svg {
+    animation: heart-beat 0.34s var(--ease-apple);
+  }
+  @keyframes heart-beat {
+    50% { transform: scale(1.28); }
+  }
 }
